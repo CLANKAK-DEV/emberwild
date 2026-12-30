@@ -7,7 +7,6 @@ node_modules/
 /.wrangler/
 
 # Local only
-/.claude/
 /tools/playtest/
 /tools/v/
 __pycache__/
