@@ -1,0 +1,205 @@
+// Player progress, numbers, quests and saves. Pure data and functions: no Phaser, no DOM.
+
+export const SAVE_VERSION = 1;
+export const EMBERS = ['forest', 'snow', 'desert', 'swamp'];
+export const MAX_LEVEL = 20;
+export const MAX_VESSELS = 5; // two from chests, two from the shop, one from a quest
+
+/** Enemy numbers. hp in points, dmg in quarter hearts, speeds in px/s. */
+export const ENEMIES = {
+  slime: { name: 'Meadow Slime', ai: 'hop', hp: 5, dmg: 2, speed: 78, xp: 5, coins: 2, sight: 78 },
+  beast: { name: 'Duskhorn', ai: 'lunge', hp: 12, dmg: 3, speed: 50, xp: 11, coins: 4, sight: 110, burst: 190 },
+  mushling: { name: 'Mushling', ai: 'spore', hp: 9, dmg: 2, speed: 30, xp: 9, coins: 3, sight: 100, shot: 'plant' },
+  frostjaw: { name: 'Frostjaw', ai: 'lunge', hp: 18, dmg: 4, speed: 56, xp: 16, coins: 6, sight: 115, burst: 205 },
+  wisp: { name: 'Pale Wisp', ai: 'shoot', hp: 11, dmg: 3, speed: 42, xp: 14, coins: 5, sight: 135, shot: 'ice', fly: true, shots: 1 },
+  crawler: { name: 'Sandcrawler', ai: 'lunge', hp: 15, dmg: 3, speed: 66, xp: 14, coins: 5, sight: 120, burst: 180 },
+  stomper: { name: 'Dunestomper', ai: 'charge', hp: 26, dmg: 5, speed: 44, xp: 21, coins: 8, sight: 135, burst: 215 },
+  toxic: { name: 'Mire Eye', ai: 'hop', hp: 15, dmg: 3, speed: 88, xp: 13, coins: 5, sight: 90 },
+  bat: { name: 'Fen Bat', ai: 'swoop', hp: 9, dmg: 2, speed: 74, xp: 10, coins: 3, sight: 130, fly: true, burst: 170 },
+  kappa: { name: 'Kappa', ai: 'shoot', hp: 17, dmg: 3, speed: 40, xp: 16, coins: 6, sight: 130, shot: 'energy', shots: 1 },
+  imp: { name: 'Cinder Imp', ai: 'shoot', hp: 22, dmg: 4, speed: 50, xp: 22, coins: 8, sight: 145, shot: 'fire', shots: 3 },
+  skull: { name: 'Hollow Skull', ai: 'charge', hp: 30, dmg: 5, speed: 52, xp: 26, coins: 10, sight: 145, burst: 235, fly: true },
+  shade: { name: 'Nightshade', ai: 'swoop', hp: 13, dmg: 3, speed: 58, xp: 13, coins: 4, sight: 200, fly: true, burst: 165, night: true },
+};
+
+export const BOSSES = {
+  forest: { name: 'Old Rootmaw', title: 'Guardian of the Whisperwood', hp: 260, dmg: 4, speed: 42, radius: 15, gift: 'Gale Step', giftText: 'You can now roll twice in a row.' },
+  snow: { name: 'The Pale Howl', title: 'Guardian of Frostpeak', hp: 280, dmg: 4, speed: 52, radius: 15, gift: 'Whirling Ember', giftText: 'Hold attack, then release to spin.' },
+  desert: { name: 'Sunblade Ronin', title: 'Guardian of the Sunscar', hp: 250, dmg: 4, speed: 60, radius: 15, gift: 'Ember Bolt', giftText: 'Press F to throw fire.' },
+  swamp: { name: 'Grandmother Croak', title: 'Guardian of the Mirefen', hp: 270, dmg: 4, speed: 50, radius: 14, gift: 'Living Flame', giftText: 'You slowly heal while out of combat.' },
+  ash: { name: 'The Hollow King', title: 'He who swallowed the Hearth', hp: 1450, dmg: 5, speed: 62, radius: 17, gift: '', giftText: '' },
+};
+
+/** Guardians can be fought in any order, so each flame already won makes the next one tougher. */
+export function bossStats(id, emberCount) {
+  const b = BOSSES[id];
+  if (id === 'ash') return { ...b, maxHp: b.hp };
+  return { ...b, maxHp: Math.round(b.hp * (1 + 0.75 * emberCount)), dmg: b.dmg + (emberCount >= 2 ? 1 : 0) };
+}
+
+export const SWORDS = [
+  { name: 'Worn Blade', power: 0, tint: 0xffffff },
+  { name: 'Iron Blade', power: 2, tint: 0xbfe8ff, ore: 6, coins: 60 },
+  { name: 'Tempered Blade', power: 5, tint: 0xffe08a, ore: 12, coins: 160 },
+  { name: 'Hearthsteel', power: 9, tint: 0xffa25c, ore: 20, coins: 340 },
+];
+
+export const SHOP = [
+  { id: 'potion', name: 'Red Tonic', text: 'Restores four hearts.', price: 25 },
+  { id: 'pouch', name: 'Bigger Pouch', text: 'Carry two more tonics.', price: 90, max: 3 },
+  { id: 'vessel', name: 'Heart Vessel', text: 'One more heart, for good.', price: 220, max: 2 },
+  { id: 'chart', name: "Tobias's Chart", text: 'Marks unopened chests on the map.', price: 120, max: 1 },
+];
+
+export const QUESTS = {
+  horns: { name: 'Howls in the Whisperwood', giver: 'captain', kind: 'kill', target: 'beast', need: 6, text: 'Defeat Duskhorns in the western forest', reward: { coins: 90, xp: 60 } },
+  petals: { name: 'Moonpetals', giver: 'herbalist', kind: 'item', target: 'petals', need: 6, text: 'Gather Moonpetals in the forest or swamp', reward: { potions: 3, pouch: 1, xp: 50 } },
+  cat: { name: 'Where is Biscuit?', giver: 'child', kind: 'flag', target: 'cat', need: 1, text: "Find Pip's cat deep in the western forest", reward: { hearts: 1, xp: 40 } },
+};
+
+export function newGame(world) {
+  return {
+    v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
+    potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false,
+  };
+}
+
+export const maxHp = (s) => 4 * (5 + Math.floor((s.level - 1) / 2) + s.vessels);
+export const power = (s) => 3 + SWORDS[s.sword].power + Math.floor(s.level * 0.7);
+export const maxPotions = (s) => 3 + 2 * ((s.bought.pouch || 0) + (s.quests.petals?.done ? 1 : 0));
+export const xpToNext = (level) => 24 + 20 * (level - 1) + 5 * (level - 1) ** 2;
+export const hasGift = (s, id) => s.embers.includes(id);
+
+/** One round at the very end, ±10% spread. roll and critRoll are 0..1. */
+export function damage(base, mult, roll, critRoll) {
+  const crit = critRoll < 0.07;
+  return { crit, amount: Math.max(1, Math.round(base * mult * (0.9 + 0.2 * roll) * (crit ? 1.75 : 1))) };
+}
+
+/** Adds experience and returns how many levels were gained. Levelling restores health. */
+export function gainXp(s, n) {
+  let ups = 0;
+  s.xp += n;
+  while (s.level < MAX_LEVEL && s.xp >= xpToNext(s.level)) { s.xp -= xpToNext(s.level); s.level++; ups++; }
+  if (s.level >= MAX_LEVEL) s.xp = 0;
+  if (ups) s.hp = maxHp(s);
+  return ups;
+}
+
+export function heal(s, n) { const before = s.hp; s.hp = Math.min(maxHp(s), s.hp + n); return s.hp - before; }
+
+export function drinkPotion(s) {
+  if (s.potions < 1 || s.hp >= maxHp(s)) return false;
+  s.potions--; heal(s, 16);
+  return true;
+}
+
+export const questState = (s, id) => (!s.quests[id] ? 'new' : s.quests[id].done ? 'done' : questCount(s, id) >= QUESTS[id].need ? 'ready' : 'active');
+export const questCount = (s, id) => (QUESTS[id].kind === 'item' ? s[QUESTS[id].target] : s.quests[id]?.n || 0);
+export function startQuest(s, id) { if (!s.quests[id]) s.quests[id] = { n: 0, done: false }; }
+
+/** Feeds a world event to active quests. Returns the ids that just became ready to hand in. */
+export function questEvent(s, kind, target) {
+  const ready = [];
+  for (const [id, q] of Object.entries(QUESTS)) {
+    const p = s.quests[id];
+    if (!p || p.done || q.kind !== kind || q.target !== target || q.kind === 'item' || p.n >= q.need) continue;
+    if (++p.n >= q.need) ready.push(id);
+  }
+  return ready;
+}
+
+/** Hands a finished quest in. Returns the reward, or null if it is not ready. */
+export function finishQuest(s, id) {
+  if (questState(s, id) !== 'ready') return null;
+  const q = QUESTS[id], r = q.reward;
+  if (q.kind === 'item') s[q.target] -= q.need;
+  s.quests[id].done = true;
+  s.coins += r.coins || 0;
+  s.vessels += r.hearts || 0;
+  s.potions = Math.min(maxPotions(s), s.potions + (r.potions || 0));
+  if (r.hearts) s.hp = maxHp(s);
+  return { ...r, levels: gainXp(s, r.xp || 0) };
+}
+
+export const nextSword = (s) => SWORDS[s.sword + 1] || null;
+export function upgradeSword(s) {
+  const n = nextSword(s);
+  if (!n || s.ore < n.ore || s.coins < n.coins) return false;
+  s.ore -= n.ore; s.coins -= n.coins; s.sword++;
+  return true;
+}
+
+export function canBuy(s, id) {
+  const it = SHOP.find((q) => q.id === id);
+  if (!it || s.coins < it.price) return false;
+  if (it.max && (s.bought[id] || 0) >= it.max) return false;
+  return id !== 'potion' || s.potions < maxPotions(s);
+}
+export function buy(s, id) {
+  if (!canBuy(s, id)) return false;
+  s.coins -= SHOP.find((q) => q.id === id).price;
+  if (id === 'potion') s.potions++; else s.bought[id] = (s.bought[id] || 0) + 1;
+  if (id === 'vessel') { s.vessels++; s.hp = maxHp(s); }
+  return true;
+}
+
+/** Falling costs a tenth of your coins, never progress. */
+export function die(s) { const lost = Math.floor(s.coins * 0.1); s.coins -= lost; s.deaths++; s.hp = maxHp(s); return lost; }
+
+// --- Explored map: one bit per 4x4 tiles (64x64 cells), stored as hex. ------------------------------------------------
+export const CELLS = 64;
+export function decodeExplored(hex) {
+  const out = new Uint8Array(CELLS * CELLS);
+  if (typeof hex !== 'string' || hex.length !== (CELLS * CELLS) / 4 || /[^0-9a-f]/.test(hex)) return out;
+  for (let i = 0; i < hex.length; i++) { const v = parseInt(hex[i], 16); for (let b = 0; b < 4; b++) out[i * 4 + b] = (v >> b) & 1; }
+  return out;
+}
+export function encodeExplored(bits) {
+  let s = '';
+  for (let i = 0; i < bits.length; i += 4) s += (bits[i] | (bits[i + 1] << 1) | (bits[i + 2] << 2) | (bits[i + 3] << 3)).toString(16);
+  return s;
+}
+
+/**
+ * Turns untrusted save text into a valid state, or null. Every field is checked and clamped, unknown fields are
+ * dropped, so a damaged or edited save can never crash the game.
+ */
+export function parseSave(text, world) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || typeof raw !== 'object' || raw.v !== SAVE_VERSION || raw.seed !== world.seed) return null;
+  const s = newGame(world);
+  const int = (k, lo, hi) => { if (Number.isFinite(raw[k])) s[k] = Math.min(hi, Math.max(lo, Math.floor(raw[k]))); };
+  const ids = (k, ok) => { if (Array.isArray(raw[k])) s[k] = [...new Set(raw[k])].filter(ok); };
+  int('level', 1, MAX_LEVEL); int('xp', 0, 1e6); int('coins', 0, 999999); int('ore', 0, 9999); int('petals', 0, 9999); int('sword', 0, SWORDS.length - 1);
+  int('kills', 0, 1e9); int('deaths', 0, 1e9); int('day', 1, 1e6); int('playtime', 0, 1e9); int('vessels', 0, MAX_VESSELS);
+  s.xp = Math.min(s.xp, xpToNext(s.level) - 1);
+  if (Number.isFinite(raw.clock)) s.clock = ((raw.clock % 1) + 1) % 1;
+  for (const it of SHOP) if (it.max && Number.isFinite(raw.bought?.[it.id])) s.bought[it.id] = Math.min(it.max, Math.max(0, Math.floor(raw.bought[it.id])));
+  ids('embers', (e) => EMBERS.includes(e));
+  ids('fires', (i) => Number.isInteger(i) && i >= 0 && i < world.fires.length);
+  ids('chests', (i) => Number.isInteger(i) && i >= 0 && i < world.chests.length);
+  ids('met', (m) => typeof m === 'string' && m.length < 24); s.met = s.met.slice(0, 64);
+  if (!s.fires.includes(0)) s.fires.unshift(0);
+  s.lastFire = s.fires.includes(raw.lastFire) ? raw.lastFire : 0;
+  for (const id of Object.keys(QUESTS)) {
+    const q = raw.quests?.[id];
+    if (q && typeof q === 'object') s.quests[id] = { n: Number.isFinite(q.n) ? Math.min(QUESTS[id].need, Math.max(0, Math.floor(q.n))) : 0, done: q.done === true };
+  }
+  s.king = raw.king === true; s.won = s.king && raw.won === true;
+  s.explored = encodeExplored(decodeExplored(raw.explored));
+  int('potions', 0, maxPotions(s)); int('hp', 1, maxHp(s));
+  s.potions = Math.min(s.potions, maxPotions(s)); s.hp = Math.min(s.hp, maxHp(s));
+  // Only accept a position on open, reachable ground outside boss rooms. When scenery stands there now, use open
+  // ground close by; otherwise wake at the last campfire.
+  const px = Number.isFinite(raw.x) ? raw.x : -1, py = Number.isFinite(raw.y) ? raw.y : -1, tx = Math.floor(px / 16), ty = Math.floor(py / 16);
+  const ok = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && world.reach[y * 256 + x] && !world.shrines.some((q) => Math.hypot(q.x - x, q.y - y) < 16);
+  const f = world.fires[s.lastFire]; s.x = f.x * 16 + 8; s.y = (f.y + 2) * 16;
+  if (ok(tx, ty)) { s.x = px; s.y = py; } else {
+    let best = 6.5;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const d = Math.hypot(dx, dy); if (d < best && ok(tx + dx, ty + dy)) { best = d; s.x = (tx + dx) * 16 + 8; s.y = (ty + dy) * 16 + 8; } }
+  }
+  return s;
+}

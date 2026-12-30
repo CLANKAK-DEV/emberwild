@@ -1,0 +1,47 @@
+# Emberwild: status on 2026-12-27
+
+Version 1.1 is complete and playable. Start it with `play.bat`.
+
+## New in 1.1
+- **Text:** new hand-drawn font with clearer letters, wider line spacing, and dark plates behind text shown over the world.
+- **World:** new scenery and landmarks in every region, animals, more varied ground, softer borders between regions.
+- **Enemies:** they find their way around obstacles, take turns attacking and spread around the hero.
+- **Fixes:** boss helpers stay in the fight and inside the ring (three at most); the hero slides along the ring instead of
+  sticking; ground is painted nearest first, with plain colour underneath if the painter falls behind; a save where new
+  scenery stands now continues close by instead of at the last campfire; the ending can no longer be lost by quitting.
+- **Settings:** `<` and `>` can be clicked, and the volume has a bar to click or drag.
+
+## Checked
+- **Tests:** 62 of 62 pass (world, rules, movement, enemies, path finding, ring of fire, font, saves, server).
+- **Journey, played by a script in a real browser:** intro, combat, three quests, shop, smith, campfires, travel, chests,
+  death, save and reload, damaged saves, settings, ending, Ashlands gate, night shades, key mashing, all six biomes.
+- **Reach:** all 44 chests, 18 campfires and 226 enemy camps can be reached.
+- **Text:** 207 screens at 1366x768 and at 1024x600, none cut off or overlapping.
+- **Bosses:** all five beaten by a bot and kept after a reload. Median fight before the desert boss was eased from 270 to
+  250 base health: 23 to 40 seconds.
+- **Long walks:** forest, desert and gate roads, 2,147 frames, no missing ground with two browsers running at once on the
+  first two.
+- **Smoothness (1080p, game code only):** median 0.3 to 0.6 ms per frame, 99% under 3.5 ms, worst 6.7 ms, on a
+  short walk by day and night.
+- **Loading:** 1.3 to 2.7 s; up to 23 s seen while the PC was busy with other tests.
+- **Code review of this round:** one medium and two low findings, all fixed and tested: a foe walking home now fights back
+  when hit; a new game starts with the whole world restored; a painter failure shows an error message instead of loading
+  forever.
+- **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
+
+## Online version (`dist/`)
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev, version 1.1.0. Updating it: `docs/HOSTING.md`.
+- On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
+- Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
+- Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.
+- Blocked: injected scripts, connections to other sites, being shown inside another site. No cookies.
+- Tested only in Chromium. There are no touch controls, so phones cannot play.
+
+## Not checked
+- Gamepad, sound by ear, and how hard the fights feel to a person.
+- `play.bat` opening the real browser.
+- Node 25 or newer. The launcher allows networking there, but only Node 22.14 was available for testing.
+
+## Notes
+- Boss numbers are in `game/src/rules/state.js` (`BOSSES` and `bossStats`). Lower `dmg` before `hp` to make fights easier.
+- The scripts behind the browser checks above are not in the repository. `tools/browser/` holds a clean helper to write new ones.

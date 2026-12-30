@@ -1,0 +1,17 @@
+# Made by the build. Run: npm run build
+/dist/
+
+# Downloaded tools. See docs/HOSTING.md
+node_modules/
+/tools/esbuild/
+/.wrangler/
+
+# Local only
+/.claude/
+/tools/playtest/
+/tools/v/
+__pycache__/
+*.log
+.env*
+.DS_Store
+Thumbs.db

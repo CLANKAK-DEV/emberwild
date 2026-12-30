@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Emberwild works</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161c1c);--ink:light-dark(#22191d,#f3ecef);--soft:light-dark(#f4ecf1,#222b2b);--mute:light-dark(#64545b,#bcaeb5);--line:light-dark(#d9ccd3,#3c4848);--hot:light-dark(#c2410c,#ffab5c);--water:light-dark(#0b6e8a,#72dff0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,68px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+.soft{background:var(--soft)}
+h1,h2,h3{line-height:1.1;margin:0 0 14px;text-wrap:balance}
+h1,h2{font-weight:800;letter-spacing:-.015em}
+h1{font-size:clamp(36px,6vw,52px)}h2{font-size:clamp(28px,4vw,38px)}h3{font-size:19px;font-weight:800;margin:26px 0 8px}
+p{margin:0 0 14px;max-width:68ch}a{color:var(--water)}
+code{font:.88em ui-monospace,Consolas,monospace;background:color-mix(in srgb,var(--ink) 9%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+header{background:#141b1b;color:#f3ecef;--soft:#222b2b}header p{color:#d8ccd2}header a{color:#72dff0}
+.scroll{overflow-x:auto}
+.shot{position:relative;min-width:680px;margin:0}.shot img{display:block;width:100%;height:auto}
+.shot b{position:absolute;background:#141b1b;color:#fff;font:600 13px/1.25 Figtree,sans-serif;padding:5px 8px;border-left:4px solid #ffab4a}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:0 max(5vw,16px)}
+nav a{flex:none;padding:12px 10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}nav a:hover{color:var(--hot)}
+a:focus-visible,button:focus-visible,#grid:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}th{font-size:15px;color:var(--mute);font-weight:600}td:first-child{font-weight:600}
+ol.steps{list-style:none;margin:20px 0 0;padding:0;counter-reset:s}ol.steps li{counter-increment:s;display:grid;grid-template-columns:52px minmax(0,1fr);padding:12px 0;border-top:1px solid var(--line)}
+ol.steps li::before{content:counter(s);font:800 28px/1.05 Figtree,sans-serif;color:var(--hot)}ol.steps strong{display:block}
+figure{margin:0}figcaption{font-size:15px;color:var(--mute);margin-top:10px;max-width:70ch}
+svg{display:block;width:100%;height:auto;min-width:940px}svg text{fill:currentColor;font:600 15px Figtree,sans-serif}svg .s{font-weight:400;font-size:13.5px}
+.bar{display:flex;height:64px;margin:20px 0 8px;font-size:14px;font-weight:600;color:#1c1416}.bar span{padding:9px 8px;overflow:hidden}
+.map{position:relative}.map img{display:block;width:100%;height:auto;image-rendering:pixelated}.map b{position:absolute;transform:translate(-50%,-50%);background:#141b1b;color:#fff;font:600 13px/1.2 Figtree,sans-serif;padding:3px 7px;white-space:nowrap}
+#grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:2px;max-width:560px;touch-action:manipulation}
+#grid i{aspect-ratio:1;display:grid;place-items:center;font:600 14px Figtree,sans-serif;color:#22191d;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button{font:600 16px Figtree,sans-serif;min-height:44px;padding:0 18px;border:0;background:var(--hot);color:var(--bg);cursor:pointer}button.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+pre{overflow-x:auto;background:#141b1b;color:#f3ecef;padding:16px;font:14px/1.6 ui-monospace,Consolas,monospace;margin:14px 0}pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 36px;margin:20px 0 0}dt{font-weight:800}dd{margin:2px 0 0;color:var(--mute)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.bar{font-size:13px}.bar span{padding:8px 5px}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>How Emberwild works</h1>
+<p>Emberwild is a program written in JavaScript that runs inside the player's web browser. A website only hands over the files. The player's own computer then builds the island, moves the enemies and draws the picture, about 60 times per second.</p>
+<div class="scroll" tabindex="0" aria-label="Labelled game screenshot"><figure class="shot">
+<img src="game.webp" width="1366" height="768" alt="The game: a red hooded hero swings a sword on a road between meadow, burnt woods, desert and water.">
+<b style="left:1.5%;top:20%">Hearts and coins: ui.js</b><b style="left:48%;top:57%">The hero: player.js</b><b style="left:73%;top:14%">Enemies: foes.js</b><b style="left:78%;top:38%">Small map: ui.js</b><b style="left:3%;top:82%">Painted ground: terrain.js</b><b style="left:44%;top:3%">Island plan: worldgen.js</b><b style="left:52%;top:90%">Plants and details: dress.js</b>
+</figure></div>
+<p style="margin-top:14px"><a href="https://emberwild-game.pages.dev">Play it: emberwild-game.pages.dev</a>. Each label names the file in <code>game/src</code> that does that job.</p>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#tools">Tools</a><a href="#files">Files</a><a href="#start">Start-up</a><a href="#frame">One frame</a><a href="#island">Island</a><a href="#enemies">Enemies</a><a href="#security">Security</a><a href="#hosting">Hosting</a><a href="#update">Updating</a><a href="#learn">Learn it</a></nav>
+
+<section class="band" id="tools">
+<h2>One main language, a few free tools</h2>
+<div class="two"><div>
+<h3>Languages</h3>
+<table><tbody>
+<tr><td>JavaScript</td><td>The whole game (about 3,300 lines), the local server, the tests and the build.</td></tr>
+<tr><td>HTML</td><td>One page of 17 lines. It holds two drawing areas and starts the code.</td></tr>
+<tr><td>CSS</td><td>5 lines, to fill the screen. The menus are drawn by the game itself.</td></tr>
+<tr><td>JSON</td><td>A list of where each small picture sits inside the big picture.</td></tr>
+<tr><td>Python</td><td>Only on your PC: it prepares the art and plays the game as a test.</td></tr>
+</tbody></table></div><div>
+<h3>Tools</h3>
+<table><tbody>
+<tr><td>Phaser 4.3</td><td>The game engine. It sends pictures to the graphics card quickly.</td></tr>
+<tr><td>Node.js</td><td>Runs JavaScript outside the browser: server, tests, build.</td></tr>
+<tr><td>Playwright</td><td>Opens a real browser and presses keys, to test like a player.</td></tr>
+<tr><td>esbuild</td><td>Packs the game's code into 2 packed files.</td></tr>
+<tr><td>Wrangler</td><td>Uploads the packed game to Cloudflare.</td></tr>
+<tr><td>Ninja Adventure</td><td>Free art, music and sounds, by Pixel-Boy and AAA.</td></tr>
+</tbody></table></div></div>
+<p style="margin-top:20px">There is no database, no player account and no server program online. Fewer parts means fewer things that can break or be attacked.</p>
+</section>
+
+<section class="band soft" id="files">
+<h2>Where everything is</h2>
+<div class="two"><div>
+<pre><code>emberwild
+  play.bat       start the game on your PC
+  serve.mjs      the small local server
+  game\          the original game
+    index.html   the page
+    assets\      pictures, music, sounds
+    vendor\      Phaser
+    src\         the code
+  tests\         62 automatic tests
+  tools\         build, upload and test tools
+  dist\          the packed game for the internet
+  docs\          status, hosting guide, this page</code></pre>
+<p>Only <code>dist</code> goes to the game's website. The original code is on GitHub.</p>
+</div><div>
+<h3>The code in <code>game/src</code></h3>
+<table><tbody>
+<tr><td>main.js</td><td>Loads the art and starts everything.</td></tr>
+<tr><td>scenes/world.js</td><td>The conductor: calls every other part, each frame.</td></tr>
+<tr><td>rules/</td><td>Pure logic with no drawing: island, movement, levels, saves. Easy to test.</td></tr>
+<tr><td>player.js, foes.js, bosses.js</td><td>Who moves and fights.</td></tr>
+<tr><td>content.js</td><td>The story and conversations. The easiest file to read.</td></tr>
+<tr><td>ui.js, font.js</td><td>Menus, map and letters.</td></tr>
+<tr><td>sky.js, fx.js, audio.js</td><td>Day and night, effects, music and sound.</td></tr>
+</tbody></table></div></div>
+</section>
+
+<section class="band" id="start">
+<h2>What happens when someone opens the link</h2>
+<div class="two">
+<ol class="steps">
+<li><div><strong>The browser gets the page.</strong>Cloudflare sends <code>index.html</code>, which asks for the code.</div></li>
+<li><div><strong>The art loads.</strong>990 small pictures are packed in one image, the atlas. One big file loads faster than hundreds of small ones.</div></li>
+<li><div><strong>The island is built.</strong>The code creates it from a number, in about half a second on your PC.</div></li>
+</ol>
+<ol class="steps" style="counter-set:s 3">
+<li><div><strong>A helper paints the ground.</strong>A second worker paints pieces of 256 × 256 pixels, nearest first, so the game never has to stop and wait.</div></li>
+<li><div><strong>The title screen appears.</strong>If a save exists, you see Continue.</div></li>
+<li><div><strong>You press a key.</strong>Music starts now, because browsers don't allow sound before the player does something.</div></li>
+</ol></div>
+</section>
+
+<section class="band soft" id="frame">
+<h2>One frame: the loop that makes it move</h2>
+<p>A game is like a film. Each picture is a frame, and at 60 frames per second there are 16.7 milliseconds to make each one. The game repeats these jobs, in this order:</p>
+<div class="bar" role="img" aria-label="Order of work in one frame: keys, move and fight, camera, ground, draw, menus on top">
+<span style="flex:1;background:#72dff0">Keys</span><span style="flex:2.2;background:#ffab4a">Move and fight</span><span style="flex:1.2;background:#f3c6d0">Camera</span><span style="flex:1.2;background:#d4a58f">Ground</span><span style="flex:1.2;background:#adbc3a">Draw</span><span style="flex:1.2;background:#d9ccd3">Menus</span></div>
+<p style="color:var(--mute);font-size:15px">This shows the order of the jobs. The widths are not measured times.</p>
+<div class="two"><div>
+<h3>Speed uses time, not frames</h3>
+<p>The hero walks 94 pixels per second. The code multiplies speed by the time since the last frame, so the hero moves equally fast on a 60 Hz and a 144 Hz screen:</p>
+<pre><code>position = position + speed * time</code></pre>
+</div><div>
+<h3>Example: you swing the sword</h3>
+<p>The game checks which enemies are inside the sword's arc. For each one it takes away health, pushes it back, plays a sound and stops time for about 0.05 seconds. That tiny stop is why hits feel strong.</p>
+<h3>Saving</h3>
+<p>Every 30 seconds outside boss fights, and when you rest, your progress is written to the browser's own storage. When it loads, every value is checked, so a damaged save shouldn't crash the game.</p>
+</div></div>
+</section>
+
+<section class="band" id="island">
+<h2>The island is built by rules, not by hand</h2>
+<div class="two"><figure>
+<div class="map"><img src="island.png" width="768" height="768" alt="The real island map with five zones around a central village.">
+<b style="left:50%;top:50%">Village</b><b style="left:18%;top:46%">Forest</b><b style="left:48%;top:15%">Snow</b><b style="left:82%;top:55%">Desert</b><b style="left:52%;top:84%">Swamp</b><b style="left:78%;top:21%">Ashlands</b></div>
+<figcaption>The real island: 256 × 256 squares, drawn from the game's own code.</figcaption></figure>
+<div><p>The code starts from a number called a seed: <code>20261</code>. From it, the game makes values that look random but are always the same. So every player gets the same island, and the map never has to be downloaded.</p>
+<ol class="steps">
+<li><div><strong>Land and zones.</strong>Smooth noise decides where land, lakes and mountains go.</div></li>
+<li><div><strong>Village and shrines.</strong>The important places come before anything else.</div></li>
+<li><div><strong>Roads.</strong>A route finder prefers flat ground and builds a bridge only when it saves a long detour.</div></li>
+<li><div><strong>Campfires and chests.</strong>18 campfires and 44 chests.</div></li>
+<li><div><strong>Plants and details.</strong>Each zone has its own recipe.</div></li>
+<li><div><strong>A safety check.</strong>Like water spreading from the village, the code finds every place you can walk to. If something is cut off, it opens a trail.</div></li>
+<li><div><strong>Enemy camps.</strong>226 of them, never in the village.</div></li>
+</ol></div></div>
+</section>
+
+<section class="band soft" id="enemies">
+<h2>How enemies find you</h2>
+<div class="two"><div>
+<div id="grid" tabindex="0" role="application" aria-label="Path demo. Arrow keys move the hero."></div>
+<div class="row"><button id="step">Move the enemy</button><button id="run" class="alt">Walk all the way</button></div>
+<p id="say" role="status"></p>
+</div><div>
+<p>Click a square to move the hero (H). Each number is the distance to the hero in steps. The enemy (E) only does one thing: <strong>go to a smaller number</strong>. That is enough to walk around every wall.</p>
+<p>This is a simple copy of the idea. The real game also allows diagonal steps, and a whole group shares one number map, so ten enemies cost about the same as one.</p>
+<h3>Fair fights</h3>
+<p>Each enemy goes through the same moods: calm, chase, warning, attack, rest. It always warns you before it attacks. Usually only two attack at once, and the one that waited longest goes first.</p>
+</div></div>
+</section>
+
+<section class="band" id="security">
+<h2>Security: small, closed and checked</h2>
+<p>The best protection is having little to attack. The site has no passwords, no database and no player data. These rules protect the rest:</p>
+<table class="stack"><thead><tr><th>Danger</th><th>Protection</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Someone injects bad code</td><td>Content-Security-Policy</td><td>The browser runs only code files from your own site and refuses the rest.</td></tr>
+<tr><td>The page sends data elsewhere</td><td><code>connect-src 'self'</code></td><td>The game may talk only to its own address.</td></tr>
+<tr><td>A fake site shows your game inside it</td><td><code>frame-ancestors 'none'</code></td><td>Other sites can't put your page in a frame.</td></tr>
+<tr><td>Someone changes files on the way</td><td>HTTPS</td><td>Everything between Cloudflare and the player is encrypted.</td></tr>
+<tr><td>Your PC's files are exposed</td><td>Closed local server</td><td>It answers only your own computer, and may read only the game's files.</td></tr>
+<tr><td>A bad tool or download</td><td>Checks before use</td><td>Tools were scanned or their signatures verified. The build stops if esbuild was changed.</td></tr>
+<tr><td>Private files go online by mistake</td><td>Checks in the build</td><td>It stops if it finds an unexpected file or private text in <code>dist</code>.</td></tr>
+<tr><td>Someone takes your Cloudflare account</td><td>Two-factor sign-in</td><td>A password alone is not enough to get in.</td></tr>
+</tbody></table>
+<div class="two"><div><h3>The real rule your site sends</h3>
+<pre><code>default-src 'none';
+script-src 'self';
+connect-src 'self';
+frame-ancestors 'none';</code></pre>
+<p>In words: block everything, then allow only my own code and files. This is the main part of the full rule.</p></div>
+<div><h3>What can't be hidden</h3>
+<p>The browser must receive the code to run it. Packing removes comments and shortens many names, but the text and pictures stay readable. A skilled person can study or copy any web game.</p>
+<p>Players can also change their own save. That affects only their own game.</p></div></div>
+</section>
+
+<section class="band soft" id="hosting">
+<h2>Hosting: from your PC to every player</h2>
+<figure><div class="scroll" tabindex="0" aria-label="Hosting diagram"><svg viewBox="0 0 1000 250" role="img" aria-label="Your PC builds and uploads the dist folder to Cloudflare, which sends the files to each player's browser, where the game runs.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="50" width="250" height="150"/><rect x="390" y="50" width="220" height="150"/><rect x="740" y="50" width="250" height="150" style="stroke:var(--hot)" stroke-width="4"/><path d="M262 110H384" marker-end="url(#a)"/><path d="M612 110H734" marker-end="url(#a)"/><path d="M738 160H616" marker-end="url(#a)" stroke-dasharray="6 5"/></g>
+<text x="28" y="82">Your PC</text><text class="s" x="28" y="112">game: original code</text><text class="s" x="28" y="136">build.mjs packs it</text><text class="s" x="28" y="160">dist: 54 files, 23.8 MB</text>
+<text x="408" y="82">Cloudflare Pages</text><text class="s" x="408" y="112">keeps the files</text><text class="s" x="408" y="136">adds the security rules</text><text class="s" x="408" y="160">runs no game code</text>
+<text x="758" y="82">Player's browser</text><text class="s" x="758" y="112">runs the whole game</text><text class="s" x="758" y="136">draws with the graphics card</text><text class="s" x="758" y="160">keeps the save</text>
+<text x="323" y="98" text-anchor="middle">uploads</text><text class="s" x="323" y="132" text-anchor="middle">Wrangler</text><text x="673" y="98" text-anchor="middle">sends files</text><text x="677" y="182" text-anchor="middle">opens link</text></svg></div>
+<figcaption>Hosting means keeping your files on a computer that is always online. Your PC can be off, and people can still play.</figcaption></figure>
+<div class="two" style="margin-top:20px"><div><h3>Why Cloudflare</h3><p>It has servers in many countries, so files travel a shorter way to each player. It gives you HTTPS and an address, and Pages has a free plan.</p></div>
+<div><h3>The address</h3><p><code>emberwild-game</code> is the project's name. <code>pages.dev</code> belongs to Cloudflare. You could later buy your own name, such as a .com, and connect it to the same project.</p></div></div>
+</section>
+
+<section class="band" id="update">
+<h2>From a change to a new version</h2>
+<p>Changing a file on your PC never changes the online game by itself. These steps do, run from the project folder:</p>
+<table class="stack"><thead><tr><th>Step</th><th>Command</th><th>Result</th></tr></thead><tbody>
+<tr><td>Play the original</td><td><code>npm start</code></td><td>Your change at localhost:5177</td></tr>
+<tr><td>Run the tests</td><td><code>npm test</code></td><td>All 62 must pass</td></tr>
+<tr><td>Pack it</td><td><code>npm run build</code></td><td>A new <code>dist</code></td></tr>
+<tr><td>Play the packed game</td><td><code>npm run preview</code></td><td>The packed game at localhost:5178</td></tr>
+<tr><td>Upload</td><td>See <code>docs\HOSTING.md</code></td><td>Public at once</td></tr>
+</tbody></table>
+</section>
+
+<section class="band soft" id="learn">
+<h2>Learn it in this order</h2>
+<div class="two"><ol class="steps">
+<li><div><strong>Change a sentence.</strong>Open <code>content.js</code>, edit what someone says, save, and reload the game.</div></li>
+<li><div><strong>Change a number.</strong>In <code>rules/state.js</code>, give the slime 10 health in place of 5. In <code>player.js</code>, try another <code>SPEED</code>.</div></li>
+<li><div><strong>Learn basic JavaScript.</strong>Variables, functions, lists and objects are enough to read most of <code>state.js</code>.</div></li>
+<li><div><strong>Read one frame.</strong>Follow <code>update</code> and <code>simulate</code> in <code>scenes/world.js</code>.</div></li>
+<li><div><strong>Make your own tiny game.</strong>One hero, one enemy, one key to attack.</div></li>
+</ol>
+<dl id="words"></dl></div>
+<p style="margin-top:28px;color:var(--mute);font-size:15px">Before you change anything, copy the <code>game</code> folder so you can go back. Written for Emberwild 1.1.0, December 2026.</p>
+</section>
+<script>
+{
+const $=i=>document.getElementById(i);
+$('words').innerHTML=[['Server','A computer or program that sends files when asked.'],['Browser','The program that opens websites, such as Chrome or Edge.'],['Engine','Ready-made code for common game jobs, such as drawing.'],['Seed','A start number that always gives the same "random" result.'],['Worker','A helper that works beside the main code.'],['Build','Turning the original code into the files you publish.'],['Header','An extra rule sent together with a web page.'],['localhost','Your own computer. Nobody else can open it.']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+const map=['...........','..###......','....#..###.','....#....#.','.####....#.','......##...','..#...#....','..#...#....'],W=11,H=8,wall=(x,y)=>map[y][x]==='#';
+let hero=[9,2+4],foe=[1,1],dist,timer;
+const near=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[x+a,y+b]).filter(([a,b])=>a>=0&&b>=0&&a<W&&b<H&&!wall(a,b));
+const spread=()=>{dist=Array(W*H).fill(-1);dist[hero[1]*W+hero[0]]=0;const q=[hero];for(const [x,y] of q)for(const [a,b] of near(x,y))if(dist[b*W+a]<0){dist[b*W+a]=dist[y*W+x]+1;q.push([a,b])}};
+const at=p=>dist[p[1]*W+p[0]];
+const draw=()=>{spread();$('grid').innerHTML=[...Array(W*H)].map((_,i)=>{const x=i%W,y=i/W|0,h=x===hero[0]&&y===hero[1],f=x===foe[0]&&y===foe[1],d=dist[i];
+const bg=wall(x,y)?'#5b4a45':h?'#e4502e':f?'#141b1b':`hsl(${70-Math.min(d,16)*2.4} 62% ${58+Math.min(d,16)*1.6}%)`;
+return `<i data-i="${i}" style="background:${bg};${h||f?'color:#fff':''}">${wall(x,y)?'':h?'H':f?'E':d}</i>`}).join('');
+$('say').textContent=at(foe)===0?'The enemy reached the hero. Move the hero to try again.':`The enemy is ${at(foe)} step${at(foe)===1?'':'s'} away.`};
+const stop=()=>{clearInterval(timer);timer=0};
+const go=()=>{if(at(foe)>0)foe=near(...foe).sort((a,b)=>at(a)-at(b))[0];draw();if(at(foe)===0)stop()};
+const put=(x,y)=>{if(x<0||y<0||x>=W||y>=H||wall(x,y))return;hero=[x,y];draw()};
+$('grid').addEventListener('click',e=>{const i=e.target.dataset.i;if(i!==undefined)put(i%W,i/W|0)});
+$('grid').addEventListener('keydown',e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k){e.preventDefault();put(hero[0]+k[0],hero[1]+k[1])}});
+$('step').addEventListener('click',()=>{stop();go()});
+$('run').addEventListener('click',()=>{stop();timer=setInterval(go,260)});
+draw();
+}
+</script>
+</body>
+</html>

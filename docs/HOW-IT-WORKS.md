@@ -1,0 +1,110 @@
+# How Emberwild works
+
+A tour of the code, from opening the page to the online version. Paths start at the project folder.
+
+## The main idea
+
+Rules and drawing are kept apart.
+
+- `game/src/rules/` holds pure logic: the island, movement, levels, saves. It does not know Phaser, so tests can run it without a browser.
+- `game/src/scenes/world.js` is the conductor. In every frame it reads the controls, calls the rules, then draws the result.
+
+| File in `game/src` | Job |
+|---|---|
+| `main.js` | Loads the art and starts everything |
+| `scenes/world.js` | Runs each frame |
+| `player.js`, `foes.js`, `bosses.js` | Who moves and fights |
+| `rules/worldgen.js`, `rules/dress.js` | Build the island, then its scenery |
+| `rules/state.js` | Health, damage, levels and saves |
+| `terrain.js`, `ground.worker.js` | Paint the ground |
+| `ui.js`, `font.js` | Menus, map and letters |
+| `sky.js`, `fx.js`, `audio.js` | Day and night, effects, sound |
+| `content.js` | Story and conversations |
+
+## Start-up
+
+1. The browser loads `index.html`, which starts the code.
+2. The art loads. All 990 small pictures are in one image, the atlas, because one file loads faster than hundreds.
+3. The island is built from a number, the seed.
+4. A web worker paints the ground in the background, nearest pieces first, so the game does not stop.
+5. The title screen appears. Music starts after the first key or click, because browsers require that.
+
+## One frame
+
+```mermaid
+flowchart LR
+  A[Read controls] --> B[Move and fight] --> C[Sound] --> D[Camera] --> E[Load near ground] --> F[Draw world] --> G[Draw sky and menus] --> A
+```
+
+- **Speed uses time, not frames.** Movement is `speed * time since the last frame`, so the game runs equally fast on a 60 Hz and a 144 Hz screen. One step is never longer than 0.05 seconds.
+- **Movement uses small steps** of at most 6 pixels, so nothing passes through a wall.
+- **Slow jobs are spread out.** Enemy camps, map discovery and regrowth are checked every 0.4 seconds, not in every frame.
+
+## The island
+
+`rules/worldgen.js` builds 256 x 256 tiles of 16 pixels. The same seed always gives the same island, so the map is never downloaded and every place can be tested.
+
+1. Smooth noise decides land, lakes, mountains and regions.
+2. The village and the shrines are placed.
+3. Roads join them. They prefer flat ground, and use a bridge only when it saves a long detour.
+4. Campfires, ruins and chests are added, then plants and props.
+5. A search from the village finds every place you can walk to. If something is cut off, a trail is opened.
+6. Enemy camps are placed, never in the village.
+
+## Enemies
+
+**Finding the way.** The game writes the distance to the hero on every tile nearby, like water spreading out. An enemy only has to step to a smaller number. A group shares one distance map, so ten enemies cost about the same as one.
+
+**Fair fights.** Each enemy is calm, chases, warns, attacks, then rests. Usually only two attack at once, and the one that waited longest goes first.
+
+**Bosses.** Each flame you win makes the next guardian tougher, so any order works. Below half health they get faster.
+
+## Saves
+
+- Progress is in the browser's local storage under `emberwild.save`, with one slot. Settings are under `emberwild.settings`.
+- The game saves every 30 seconds outside boss fights, at campfires, after important events, and when the page is hidden.
+- Every value is checked when a save loads, so a damaged save should not crash the game.
+- A save belongs to one browser and one address. Clearing the site's data deletes it.
+
+## The online version
+
+`npm run build` makes `dist/`:
+
+1. It checks the SHA-256 hash of esbuild before running it.
+2. It packs the code into two files, without comments or source maps.
+3. It copies the page, art and sounds.
+4. It writes `_headers`, the security rules for the host.
+5. It stops if it finds an unexpected file, private text or the debug hook.
+
+Each code file has a hash in its name, so a new version gets a new name and browsers never mix the two.
+
+## Security
+
+| Danger | Protection |
+|---|---|
+| Injected code | The Content Security Policy runs only the site's own code files |
+| Data sent elsewhere | The page may connect only to its own address |
+| The game shown inside a fake site | Framing is blocked |
+| Another website reaching the local server | It listens on 127.0.0.1 only and checks the Host header |
+| The local server reading private files | Node's permission model limits it to the game's files. `node serve.mjs` on its own does not use this limit. |
+| A changed dependency | A test checks Phaser's hash. The build checks esbuild's. |
+
+**What is not protected.** Players can read a web game's code and change their own save. That affects only their own game.
+
+## Tests
+
+`npm test` uses Node's own test runner. It covers the island, rules, movement, enemies, path finding, the font, saves, the server and the build. GitHub runs it after every push, on Windows and Linux.
+
+`tools/browser/` drives the real game in Chromium. `screenshots.py` makes the README pictures:
+
+```powershell
+pip install playwright
+playwright install chromium
+python tools/browser/screenshots.py
+```
+
+## Good first changes
+
+1. Edit what a villager says in `game/src/content.js`, then reload the page.
+2. Change an enemy's health in `game/src/rules/state.js`.
+3. Follow `update` and `simulate` in `game/src/scenes/world.js`.
