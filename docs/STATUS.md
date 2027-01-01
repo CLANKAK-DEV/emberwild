@@ -1,6 +1,13 @@
 # Emberwild: status on 2027-01-01
 
-Version 1.6 is complete and playable. Start it with `play.bat`.
+Version 1.7 is complete and playable. Start it with `play.bat`.
+
+## New in 1.7: easy mode
+- **Difficulty** in Settings: Normal or Easy. On Easy, hits hurt about half as much. Players can change it at any time.
+- After the third fall to the same guardian, the game offers Easy once. Nobody is pushed: the usual choice stays first.
+- Checked in a real browser: real hits from three kinds of enemies on both settings, the offer, a reload, and a small simulated
+  phone in French. 116 of 116 tests pass.
+- Not checked: whether Easy is easy enough for new players.
 
 ## New in 1.6: guardian rematches
 - Call a beaten guardian back from the middle of its shrine, and the Hollow King after the ending. Strength 1 to 5, 40 to 100
@@ -71,7 +78,7 @@ Version 1.6 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.6.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.7.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.

@@ -102,7 +102,7 @@ export function newGame(world) {
   return {
     v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
     potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
-    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, // clean: a guardian fell without landing a hit
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, falls: {}, // clean: a guardian fell without landing a hit
   };
 }
 
@@ -186,6 +186,15 @@ export function buy(s, id) {
   return true;
 }
 
+/** What a hit really takes. Easy halves it, rounded up so that nothing is harmless. */
+export const wound = (dmg, easy) => (easy ? Math.ceil(dmg / 2) : dmg);
+/** Counts a fall to a guardian. True once in an adventure: on the third fall or later to the same one, while on Normal. */
+export function offerEasy(s, id, easy) {
+  s.falls[id] = (s.falls[id] || 0) + 1;
+  if (easy || s.falls[id] < 3 || s.met.includes('easy')) return false;
+  s.met.push('easy'); return true;
+}
+
 /** Falling costs a tenth of your coins, never progress. */
 export function die(s) { const lost = Math.floor(s.coins * 0.1); s.coins -= lost; s.deaths++; s.hp = maxHp(s); return lost; }
 
@@ -232,6 +241,7 @@ export function parseSave(text, world) {
   }
   s.king = raw.king === true; s.won = s.king && raw.won === true;
   for (const id of Object.keys(BOSSES)) {
+    const fell = raw.falls?.[id]; if (Number.isFinite(fell) && fell >= 1) s.falls[id] = Math.min(999, Math.floor(fell));
     const q = canRematch(s, id) ? raw.again?.[id] : null, n = Number.isFinite(q?.n) ? Math.min(9999, Math.floor(q.n)) : 0;
     if (n > 0 && Number.isFinite(q.best)) s.again[id] = { n, best: Math.min(5999.9, Math.max(0.1, Math.round(q.best * 10) / 10)) };
   }

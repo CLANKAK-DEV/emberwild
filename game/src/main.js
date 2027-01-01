@@ -12,11 +12,11 @@ const fail = (e) => { console.error(e); boot.hidden = false; boot.className = 'e
 
 function loadSettings() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const s = { music: 0.6, sfx: 0.8, shake: !calm, flash: !calm, lang: guessLang(navigator.language) };
+  const s = { music: 0.6, sfx: 0.8, shake: !calm, flash: !calm, easy: false, lang: guessLang(navigator.language) };
   try {
     const raw = JSON.parse(localStorage.getItem('emberwild.settings')) || {};
     for (const k of ['music', 'sfx']) if (Number.isFinite(raw[k])) s[k] = Math.min(1, Math.max(0, raw[k]));
-    for (const k of ['shake', 'flash']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+    for (const k of ['shake', 'flash', 'easy']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
     if (Object.keys(LANGS).includes(raw.lang)) s.lang = raw.lang;
   } catch { /* keep the defaults */ }
   return s;

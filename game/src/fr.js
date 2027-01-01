@@ -10,6 +10,8 @@ export const FR = {
   'Art, music and sound: "Ninja Adventure" by Pixel-Boy and AAA (CC0). Engine: Phaser 4.': 'Images, musique et sons : « Ninja Adventure » de Pixel-Boy et AAA (CC0). Moteur : Phaser 4.',
   'Day {0}   {1}h {2}m': 'Jour {0}   {1} h {2} min', 'The game saves on its own, and at every campfire.': 'Le jeu sauvegarde tout seul, et à chaque feu de camp.',
   'Resume': 'Reprendre', 'Map': 'Carte', 'Save and quit to title': "Sauvegarder et revenir à l'accueil", 'Back': 'Retour', 'Leave': 'Partir', 'Pause': 'Pause',
+  'Difficulty': 'Difficulté', 'Normal': 'Normale', 'Easy': 'Facile', 'Easy: hits hurt about half as much.': 'Facile : les coups font environ deux fois moins mal.', 'Normal: hits hurt as much as they should.': 'Normale : les coups font leur vrai effet.',
+  'This one is tough. On Easy, hits hurt about half as much.': 'Ce combat est rude. En mode facile, les coups font environ deux fois moins mal.', 'Kindle it again, on Easy': 'La raviver, en mode facile', 'You can change the difficulty in Settings.': 'Tu peux changer la difficulté dans les Réglages.',
   'Language (Langue)': 'Langue (Language)', 'Music': 'Musique', 'Sounds': 'Sons', 'Screen shake': 'Secousses', 'Hit flashes': "Flashs d'impact", 'Full screen': 'Plein écran', 'On': 'Oui', 'Off': 'Non', 'Full screen is not available': "Le plein écran n'est pas disponible",
   'Saving is blocked by the browser': 'Le navigateur bloque la sauvegarde',
   ' Tap again to choose.': ' Touche encore pour choisir.', ' Tap twice to choose.': ' Touche deux fois pour choisir.',

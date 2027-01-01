@@ -7,7 +7,7 @@ import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
-import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
+import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, offerEasy, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
 import { Fx } from '../fx.js';
 import { Player } from '../player.js';
@@ -232,6 +232,8 @@ export class World extends Phaser.Scene {
     this.state.explored = encodeExplored(this.explored);
     try { localStorage.setItem(SAVE, JSON.stringify(this.state)); } catch (e) { if (!this.warned) { this.warned = true; this.ui.toast(tr('Saving is blocked by the browser')); } console.warn('Save failed:', e); }
   }
+  /** Adds the falls to the stored save at once, and nothing else: a player who quits on the death menu has still fallen. */
+  saveFalls() { const old = this.readSave(); if (old) try { localStorage.setItem(SAVE, JSON.stringify({ ...old, falls: this.state.falls })); } catch { /* save() reports it */ } }
   saveSettings() { try { localStorage.setItem('emberwild.settings', JSON.stringify(this.settings)); } catch { /* private mode */ } }
   onHide() { this.save(); if (this.started && !this.ui.modal && !this.player.dead && !this.loading) this.pauseMenu(); }
   later(t, fn) { this.jobs.push({ t, fn }); }
@@ -291,7 +293,7 @@ export class World extends Phaser.Scene {
   }
   settingsMenu(back) {
     const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? tr('On') : tr('Off')), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
-    ui.menu({ title: tr('Settings'), width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: tr('Language (Langue)'), right: () => LANGS[st.lang], adjust: () => { st.lang = st.lang === 'fr' ? 'en' : 'fr'; this.saveSettings(); this.onLang(); ui.banner = this.hint = null; ui.toasts = []; const { sel, scroll } = ui.modal; this.settingsMenu(back); Object.assign(ui.modal, { sel, scroll }); } }, { label: tr('Music'), ...vol('music') }, { label: tr('Sounds'), ...vol('sfx') }, { label: tr('Screen shake'), ...sw('shake') }, { label: tr('Hit flashes'), ...sw('flash') },
+    ui.menu({ title: tr('Settings'), width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: tr('Language (Langue)'), right: () => LANGS[st.lang], adjust: () => { st.lang = st.lang === 'fr' ? 'en' : 'fr'; this.saveSettings(); this.onLang(); ui.banner = this.hint = null; ui.toasts = []; const { sel, scroll } = ui.modal; this.settingsMenu(back); Object.assign(ui.modal, { sel, scroll }); } }, { label: tr('Difficulty'), right: () => (st.easy ? tr('Easy') : tr('Normal')), adjust: () => { st.easy = !st.easy; this.saveSettings(); ui.toasts = []; ui.toast(st.easy ? tr('Easy: hits hurt about half as much.') : tr('Normal: hits hurt as much as they should.')); } }, { label: tr('Music'), ...vol('music') }, { label: tr('Sounds'), ...vol('sfx') }, { label: tr('Screen shake'), ...sw('shake') }, { label: tr('Hit flashes'), ...sw('flash') },
       ...(document.fullscreenEnabled ? [{ label: tr('Full screen'), right: () => (document.fullscreenElement ? tr('On') : tr('Off')), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast(tr('Full screen is not available'))); } }] : []), { label: tr('Back'), pick: back }], back });
   }
   /** Moves an adventure between devices as a small file. What is loaded is checked like any save, and nothing is replaced without asking. */
@@ -324,9 +326,13 @@ export class World extends Phaser.Scene {
   levelUp() { const s = this.state; this.ui.title(tr`Level ${s.level}`, s.level % 2 ? tr('One more heart, and a stronger arm') : tr('Your arm grows stronger')); this.sound.play('level'); this.fx.play('aura', 0, -4, { follow: this.player, fps: 9 }); this.fx.play('ringo', 0, -6, { follow: this.player, fps: 9 }); }
   playerDied() {
     this.sound.play('over'); this.sound.music(null); this.shake(0.7);
-    this.later(1.5, () => this.ui.menu({ title: tr('The ember flickers...'), width: 200, note: tr`You wake at ${tr(this.world.fires[this.state.lastFire].name)}. A few coins are lost.`, items: [{ label: tr('Kindle it again'), pick: () => {
-      this.ui.close(); this.fadeThrough(() => { const lost = die(this.state), f = this.world.fires[this.state.lastFire]; this.clearField(); this.player.reset(); this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); if (lost) this.ui.toast(tr`Lost ${lost} coins`, 'item/coin/0'); });
-    } }] }));
+    const s = this.state, st = this.settings, b = this.boss, offer = !!b?.awake && !b.level && offerEasy(s, b.id, st.easy); this.saveFalls();
+    const wake = () => { this.ui.close(); this.fadeThrough(() => {
+      const lost = die(s), f = this.world.fires[s.lastFire]; this.clearField(); this.player.reset(); this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); if (lost) this.ui.toast(tr`Lost ${lost} coins`, 'item/coin/0');
+      if (offer) this.ui.toast(st.easy ? tr('Easy: hits hurt about half as much.') : tr('You can change the difficulty in Settings.'));
+    }); };
+    const easier = { label: tr('Kindle it again, on Easy'), pick: () => { st.easy = true; this.saveSettings(); wake(); } };
+    this.later(1.5, () => this.ui.menu({ title: tr('The ember flickers...'), width: 200, note: tr`You wake at ${tr(this.world.fires[s.lastFire].name)}. A few coins are lost.` + (offer ? `   ${tr('This one is tough. On Easy, hits hurt about half as much.')}` : ''), items: [{ label: tr('Kindle it again'), pick: wake }, ...(offer ? [easier] : [])] }));
   }
   /** Records the win on the killing blow, so quitting during the collapse never loses it. */
   secure(id) {

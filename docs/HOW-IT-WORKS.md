@@ -81,6 +81,8 @@ English text stays in the code, inside `tr('...')`. When the game runs in French
 
 **Bosses.** Each flame you win makes the next guardian tougher, so any order works. Below half health they get faster.
 
+**Easy mode.** On Easy, `wound` in `rules/state.js` halves every hit the hero takes, rounded up. Nothing else changes: health, rewards, story and achievements are the same. The choice is a setting of the browser, like the volume, so a save file does not carry it. From the third fall to the same guardian, `offerEasy` lets the game suggest it to someone on Normal, once in an adventure.
+
 **Rematches.** Stand in the middle of a beaten guardian's shrine to call it back. The Hollow King returns after the ending. Each win raises that guardian's strength, from 1 to 5: more health, harder hits and more coins. The numbers are in `rematchStats` and `rematchCoins` in `rules/state.js`. The save keeps the number of wins and the best time at the highest strength beaten. The win, its coins and the time are written on the killing blow, so closing the page never loses them.
 
 ## Saves
@@ -121,7 +123,7 @@ Each code file has a hash in its name, so a new version gets a new name and brow
 
 `npm test` uses Node's own test runner. It covers the island, rules, movement, enemies, path finding, the font, saves, the server and the build. GitHub runs it after every push, on Windows and Linux.
 
-`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, `savefile.py` moves a save from a computer to that phone, `language.py` opens every screen in French, `goals.py` earns achievements, `rematch.py` fights guardians again, and `screenshots.py` makes the README pictures:
+`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, `savefile.py` moves a save from a computer to that phone, `language.py` opens every screen in French, `goals.py` earns achievements, `rematch.py` fights guardians again, `easy.py` compares the two difficulties, and `screenshots.py` makes the README pictures:
 
 ```powershell
 pip install playwright
