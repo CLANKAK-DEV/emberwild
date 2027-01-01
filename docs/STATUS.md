@@ -1,6 +1,13 @@
 # Emberwild: status on 2027-01-01
 
-Version 1.3 is complete and playable. Start it with `play.bat`.
+Version 1.4 is complete and playable. Start it with `play.bat`.
+
+## New in 1.4: French
+- The whole game in French, with accents in the pixel font. It starts in the browser's language, and Settings can change it.
+- Every screen was opened in French on a computer and on a small simulated phone: no text without a translation, and none
+  leaves the screen. In English, 10 of 11 compared screens are identical; Settings has one new row.
+- Code review: four small problems fixed, and the French proofread. 96 of 96 tests pass.
+- Not checked: how the story reads to French players.
 
 ## New in 1.3: save files
 - **Save files** in the title and pause menus: save the adventure to a file, or load one on another device.
@@ -46,7 +53,7 @@ Version 1.3 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.3.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.4.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.

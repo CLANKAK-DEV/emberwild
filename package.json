@@ -1,6 +1,6 @@
 {
   "name": "emberwild",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "A 2D pixel-art open-world action RPG. No dependencies to install.",
   "type": "module",

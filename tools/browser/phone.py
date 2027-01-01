@@ -55,7 +55,7 @@ with local_server(5190 + W % 100) as url, browser_page(W, H, device_scale_factor
     tap(*row('Settings'))
     check('a tap opens Settings', modal() == 'Settings')
     shot('settings')
-    bar = js('(() => { const u = ember.ui, r = u.modal.rows[0]; return [r.bar.x * u.k, r.bar.w * u.k, (r.y + r.h / 2) * u.k]; })()')
+    bar = js('(() => { const u = ember.ui, r = u.modal.rows.find((q) => q.bar); return [r.bar.x * u.k, r.bar.w * u.k, (r.y + r.h / 2) * u.k]; })()')
     tap(bar[0] + bar[1] * 0.25, bar[2])
     low = js('ember.scene.settings.music')
     touch('touchStart', (0, bar[0] + bar[1] * 0.25, bar[2]))

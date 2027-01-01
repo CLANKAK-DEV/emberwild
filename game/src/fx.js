@@ -1,4 +1,5 @@
 // One-shot animations, particles, pickups and floor warnings. Sprites are pooled to avoid garbage-collection hitches.
+import { tr } from './lang.js';
 import { heal, maxPotions } from './rules/state.js';
 
 const LEN = { spin: 6, boom: 9, smoke: 6, dust: 8, spike: 10, plant: 8, ice: 10, ring: 4, ringo: 4, cut: 4, aura: 5, spark: 9 };
@@ -75,8 +76,8 @@ export class Fx {
     const G = this.G, s = G.state, P = G.player;
     if (kind === 'coin') { s.coins++; G.sound.play('coin', { vol: 0.5, vary: 0.1 }); }
     else if (kind === 'heart') { heal(s, 4); G.ui.float(P.x, P.y - 20, '+1', '#ff9b86'); G.sound.play('pickup', { vol: 0.7 }); }
-    else if (kind === 'ore') { s.ore++; G.sound.play('pickup', { rate: 0.85 }); G.ui.toast(`Ore (${s.ore})`, 'item/ore'); }
-    else if (kind === 'petal') { s.petals++; G.sound.play('pickup', { rate: 1.2 }); G.ui.toast(`Moonpetal (${s.petals})`, 'item/petal'); }
-    else if (kind === 'potion') { s.potions++; G.sound.play('pickup'); G.ui.toast('Red Tonic', 'item/potion'); }
+    else if (kind === 'ore') { s.ore++; G.sound.play('pickup', { rate: 0.85 }); G.ui.toast(tr`Ore (${s.ore})`, 'item/ore'); }
+    else if (kind === 'petal') { s.petals++; G.sound.play('pickup', { rate: 1.2 }); G.ui.toast(tr`Moonpetal (${s.petals})`, 'item/petal'); }
+    else if (kind === 'potion') { s.potions++; G.sound.play('pickup'); G.ui.toast(tr('Red Tonic'), 'item/potion'); }
   }
 }

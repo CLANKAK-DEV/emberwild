@@ -6,7 +6,7 @@ A 2D pixel-art action RPG on one open island, playable in the browser. The Great
 
 ### [Play it now: emberwild-game.pages.dev](https://emberwild-game.pages.dev)
 
-Play with a keyboard and mouse, a gamepad, or touch. On a phone, hold it sideways.
+Play with a keyboard and mouse, a gamepad, or touch. On a phone, hold it sideways. The game is in English and French: it follows your browser, and you can change it in **Settings**.
 
 ![Title screen](docs/images/title.png)
 
@@ -123,13 +123,13 @@ game/                    The game
     content.js           Story and conversations
   assets/                Pictures, music, sounds and font
   vendor/                Phaser and its licence
-tests/                   88 automatic tests
+tests/                   96 automatic tests
 tools/
   build.mjs              Makes the online version in dist/
   preview.mjs            Shows dist/ on your computer
   get-esbuild.mjs        Downloads and checks the packer
   import_assets.py       Builds game/assets from the art pack
-  browser/               Real-browser checks: a simulated phone, save files, and the README screenshots
+  browser/               Real-browser checks: a simulated phone, save files, French, and the README screenshots
 docs/                    Guides and pictures
 ```
 
@@ -138,7 +138,7 @@ docs/                    Guides and pictures
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the game at http://localhost:5177 |
-| `npm test` | Runs the 88 tests. The build test is skipped without Windows and esbuild. |
+| `npm test` | Runs the 96 tests. The build test is skipped without Windows and esbuild. |
 | `npm run get-esbuild` | Downloads esbuild for Windows and checks its hash |
 | `npm run build` | Makes the online version (Windows only) |
 | `npm run preview` | Shows the online version at http://localhost:5178 |

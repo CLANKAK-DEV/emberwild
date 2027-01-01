@@ -5,6 +5,7 @@ import { boxFree } from '../rules/motion.js';
 import { hash2, rand2 } from '../rules/rng.js';
 import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
+import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
 import { BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, decodeExplored, die, encodeExplored, gainXp, heal, maxHp, maxPotions, newGame, parseSave, questCount, questEvent, questState, readFile, startQuest, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
@@ -48,7 +49,7 @@ export class World extends Phaser.Scene {
     this.fx = new Fx(this); this.player = new Player(this); this.sky = new Sky(this); this.critters = new Critters(this); this.fixtures(); this.fit(this.size);
 
     this.worker = new Worker(new URL(import.meta.painter || '../ground.worker.js', import.meta.url), { type: 'module' });
-    const broken = (e) => { console.error('Ground painter failed:', e); if (this.onReady) this.onFail(new Error(`The ground could not be painted. ${e}`)); };
+    const broken = (e) => { console.error('Ground painter failed:', e); if (this.onReady) this.onFail(new Error(tr`The ground could not be painted. ${e}`)); };
     this.worker.onerror = (e) => broken(e.message || 'The painter did not load.');
     this.worker.onmessage = ({ data }) => (data.error && data.cx === undefined ? broken(data.error) : this.addChunk(data));
     this.worker.postMessage({ seed: w.seed }); this.painting = 0;
@@ -229,7 +230,7 @@ export class World extends Phaser.Scene {
   save() {
     if (!this.started || this.player.dead) return;
     this.state.explored = encodeExplored(this.explored);
-    try { localStorage.setItem(SAVE, JSON.stringify(this.state)); } catch (e) { if (!this.warned) { this.warned = true; this.ui.toast('Saving is blocked by the browser'); } console.warn('Save failed:', e); }
+    try { localStorage.setItem(SAVE, JSON.stringify(this.state)); } catch (e) { if (!this.warned) { this.warned = true; this.ui.toast(tr('Saving is blocked by the browser')); } console.warn('Save failed:', e); }
   }
   saveSettings() { try { localStorage.setItem('emberwild.settings', JSON.stringify(this.settings)); } catch { /* private mode */ } }
   onHide() { this.save(); if (this.started && !this.ui.modal && !this.player.dead && !this.loading) this.pauseMenu(); }
@@ -243,17 +244,17 @@ export class World extends Phaser.Scene {
   }
   titleMenu() {
     const ui = this.ui, s = this.saved, items = [];
-    if (s) items.push({ label: 'Continue', right: `Level ${s.level}`, pick: () => this.begin(s) });
-    items.push({ label: 'New Game', pick: () => (s ? ui.menu({ title: 'Start over?', clear: true, note: 'Your saved adventure will be replaced.', y: ui.h * 0.5, items: [{ label: 'No, go back', pick: () => this.titleMenu() }, { label: 'Yes, start a new game', pick: () => this.begin(newGame(this.world), true) }], back: () => this.titleMenu() }) : this.begin(newGame(this.world), true)) });
-    items.push({ label: 'Save files', pick: () => this.filesMenu(() => this.titleMenu()) }, { label: 'Settings', pick: () => this.settingsMenu(() => this.titleMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.titleMenu()) }, { label: 'Credits', pick: () => ui.dialog(null, 'Credits', [CREDITS, 'Thank you for playing.'], () => this.titleMenu()) });
-    ui.menu({ title: 'An ember still burns', width: 170, clear: true, y: ui.h * 0.47, items });
+    if (s) items.push({ label: tr('Continue'), right: tr`Level ${s.level}`, pick: () => this.begin(s) });
+    items.push({ label: tr('New Game'), pick: () => (s ? ui.menu({ title: tr('Start over?'), clear: true, note: tr('Your saved adventure will be replaced.'), y: ui.h * 0.5, items: [{ label: tr('No, go back'), pick: () => this.titleMenu() }, { label: tr('Yes, start a new game'), pick: () => this.begin(newGame(this.world), true) }], back: () => this.titleMenu() }) : this.begin(newGame(this.world), true)) });
+    items.push({ label: tr('Save files'), pick: () => this.filesMenu(() => this.titleMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.titleMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.titleMenu()) }, { label: tr('Credits'), pick: () => ui.dialog(null, tr('Credits'), [tr(CREDITS), tr('Thank you for playing.')], () => this.titleMenu()) });
+    ui.menu({ title: tr('An ember still burns'), width: 170, clear: true, y: ui.h * 0.47, items });
   }
   begin(state, fresh = false) {
     if (this.trans) return; // still loading: keep the menu open
     this.ui.close();
     this.fadeThrough(() => {
       this.clearField(); this.restoreAll(); this.state = state; this.explored = decodeExplored(state.explored); this.started = true; this.ending = false; this.calm = false; for (const c of this.world.camps) c.cool = 0; this.player.reset(); this.player.teleport(...this.standAt(state.x, state.y)); this.snap(); this.refresh(); this.zoneName = null; this.save();
-    }, () => { if (fresh) this.ui.dialog('hero', 'The last ember', INTRO, () => { const say = (...q) => this.hintText(this.input.say(...q), 5); say('W A S D or arrows to move', 'Left stick to move', 'Slide your left thumb to move'); this.later(6, () => say('Space or click to swing your sword', 'A to swing your sword', 'Tap the sword to attack')); this.later(12, () => say('Shift to roll through danger', 'B to roll through danger', 'Tap the arrows to roll through danger')); this.later(18, () => say('E to talk and interact', 'Y to talk and interact', 'A speech button appears near people')); }); });
+    }, () => { if (fresh) this.ui.dialog('hero', tr('The last ember'), INTRO.map((p) => tr(p)), () => { const say = (...q) => this.hintText(this.input.say(...q), 5); say(tr('W A S D or arrows to move'), tr('Left stick to move'), tr('Slide your left thumb to move')); this.later(6, () => say(tr('Space or click to swing your sword'), tr('A to swing your sword'), tr('Tap the sword to attack'))); this.later(12, () => say(tr('Shift to roll through danger'), tr('B to roll through danger'), tr('Tap the arrows to roll through danger'))); this.later(18, () => say(tr('E to talk and interact'), tr('Y to talk and interact'), tr('A speech button appears near people'))); }); });
   }
   /** An older save may sit where scenery now stands, so step to the nearest open ground. */
   standAt(x, y) {
@@ -270,46 +271,46 @@ export class World extends Phaser.Scene {
   pauseMenu() {
     const ui = this.ui, s = this.state, quests = Object.keys(QUESTS).filter((id) => ['active', 'ready'].includes(questState(s, id))); this.save();
     const mins = Math.floor(s.playtime / 60);
-    ui.menu({ title: `Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${QUESTS[id].name} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : 'The game saves on its own, and at every campfire.', width: 210,
-      items: [{ label: 'Resume', pick: () => ui.close() }, { label: 'Map', pick: () => ui.map() }, { label: 'Save files', pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: 'Settings', pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.pauseMenu()) }, { label: 'Save and quit to title', pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+    ui.menu({ title: tr`Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${tr(QUESTS[id].name)} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : tr('The game saves on its own, and at every campfire.'), width: 210,
+      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
   }
   settingsMenu(back) {
-    const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? 'On' : 'Off'), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
-    ui.menu({ title: 'Settings', width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: 'Music', ...vol('music') }, { label: 'Sounds', ...vol('sfx') }, { label: 'Screen shake', ...sw('shake') }, { label: 'Hit flashes', ...sw('flash') },
-      ...(document.fullscreenEnabled ? [{ label: 'Full screen', right: () => (document.fullscreenElement ? 'On' : 'Off'), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast('Full screen is not available')); } }] : []), { label: 'Back', pick: back }], back });
+    const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? tr('On') : tr('Off')), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
+    ui.menu({ title: tr('Settings'), width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: tr('Language (Langue)'), right: () => LANGS[st.lang], adjust: () => { st.lang = st.lang === 'fr' ? 'en' : 'fr'; this.saveSettings(); this.onLang(); ui.banner = this.hint = null; ui.toasts = []; const { sel, scroll } = ui.modal; this.settingsMenu(back); Object.assign(ui.modal, { sel, scroll }); } }, { label: tr('Music'), ...vol('music') }, { label: tr('Sounds'), ...vol('sfx') }, { label: tr('Screen shake'), ...sw('shake') }, { label: tr('Hit flashes'), ...sw('flash') },
+      ...(document.fullscreenEnabled ? [{ label: tr('Full screen'), right: () => (document.fullscreenElement ? tr('On') : tr('Off')), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast(tr('Full screen is not available'))); } }] : []), { label: tr('Back'), pick: back }], back });
   }
   /** Moves an adventure between devices as a small file. What is loaded is checked like any save, and nothing is replaced without asking. */
   filesMenu(back) {
     const ui = this.ui, place = { width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47 }, mine = this.started ? this.state : this.saved;
-    const about = (s) => { const m = Math.floor(s.playtime / 60); return `level ${s.level}, day ${s.day}, ${Math.floor(m / 60)}h ${m % 60}m`; };
-    const write = () => { this.save(); const f = writeFile(mine); saveText(f.name, f.text); ui.toast('Look in your downloads'); };
+    const about = (s) => { const m = Math.floor(s.playtime / 60); return tr`level ${s.level}, day ${s.day}, ${Math.floor(m / 60)}h ${m % 60}m`; };
+    const write = () => { this.save(); const f = writeFile(mine); saveText(f.name, f.text); ui.toast(tr('Look in your downloads')); };
     const read = (text) => {
       if (ui.modal !== menu) return;
       const { state, error } = readFile(text, this.world), again = () => this.filesMenu(back);
-      if (error) { this.sound.play('cancel', { vol: 0.6 }); ui.menu({ ...place, title: 'This file does not work', note: error, items: [{ label: 'Back', pick: again }], back: again }); return; }
-      ui.menu({ ...place, title: 'Load this adventure?', note: `The file: ${about(state)}.   ${mine ? `It replaces yours: ${about(mine)}.` : 'You have no adventure here yet.'}`, items: [{ label: 'No, go back', pick: again }, { label: 'Yes, load it', pick: () => this.begin(state) }], back: again });
+      if (error) { this.sound.play('cancel', { vol: 0.6 }); ui.menu({ ...place, title: tr('This file does not work'), note: tr(error), items: [{ label: tr('Back'), pick: again }], back: again }); return; }
+      ui.menu({ ...place, title: tr('Load this adventure?'), note: `${tr`The file: ${about(state)}.`}   ${mine ? tr`It replaces yours: ${about(mine)}.` : tr('You have no adventure here yet.')}`, items: [{ label: tr('No, go back'), pick: again }, { label: tr('Yes, load it'), pick: () => this.begin(state) }], back: again });
     };
-    const load = () => { if (navigator.userActivation?.isActive === false) ui.toast('Use a key, the mouse or a finger here'); else pickText(FILE_MAX, read); };
-    ui.menu({ ...place, title: 'Save files', note: 'Keep a copy, or move your adventure to another device.', items: [{ label: 'Save to a file', real: true, off: !mine, pick: write }, { label: 'Load a file', real: true, pick: load }, { label: 'Back', pick: back }], back });
+    const load = () => { if (navigator.userActivation?.isActive === false) ui.toast(tr('Use a key, the mouse or a finger here')); else pickText(FILE_MAX, read); };
+    ui.menu({ ...place, title: tr('Save files'), note: tr('Keep a copy, or move your adventure to another device.'), items: [{ label: tr('Save to a file'), real: true, off: !mine, pick: write }, { label: tr('Load a file'), real: true, pick: load }, { label: tr('Back'), pick: back }], back });
     const menu = ui.modal;
   }
   controls(back) {
     const row = (label, right) => ({ label, right, pick: back });
-    const touch = [row('Move', 'Left thumb'), row('Sword', 'Sword button'), row('Roll', 'Arrows button'), row('Talk, open, rest', 'Speech button'), row('Tonic', 'Bottle button'), row('Fire bolt (desert gift)', 'Flame button'), row('Map', 'Tap the small map')];
-    this.ui.menu({ title: 'Controls', width: 260, clear: !this.started, y: this.started ? undefined : this.ui.h * 0.4, items: this.input.usingTouch ? touch : [row('Move', 'WASD / arrows / stick'), row('Sword', 'Space / click / A'), row('Roll', 'Shift / right click / B'), row('Talk, open, rest', 'E / Y'), row('Tonic', 'R / LB'), row('Fire bolt (desert gift)', 'F / X'), row('Map', 'Tab / View'), row('Pause', 'Esc / Menu')], back });
+    const touch = [row(tr('Move'), tr('Left thumb')), row(tr('Sword'), tr('Sword button')), row(tr('Roll'), tr('Arrows button')), row(tr('Talk, open, rest'), tr('Speech button')), row(tr('Tonic'), tr('Bottle button')), row(tr('Fire bolt (desert gift)'), tr('Flame button')), row(tr('Map'), tr('Tap the small map'))];
+    this.ui.menu({ title: tr('Controls'), width: 260, clear: !this.started, y: this.started ? undefined : this.ui.h * 0.4, items: this.input.usingTouch ? touch : [row(tr('Move'), tr('WASD / arrows / stick')), row(tr('Sword'), tr('Space / click / A')), row(tr('Roll'), tr('Shift / right click / B')), row(tr('Talk, open, rest'), 'E / Y'), row(tr('Tonic'), 'R / LB'), row(tr('Fire bolt (desert gift)'), 'F / X'), row(tr('Map'), tr('Tab / View')), row(tr('Pause'), tr('Esc / Menu'))], back });
   }
   hintText(text, t = 3) { this.hint = { text, t }; }
-  objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${QUESTS[q].name} ${questState(s, q) === 'ready' ? '- return!' : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
+  objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${tr(QUESTS[q].name)} ${questState(s, q) === 'ready' ? tr('- return!') : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
   target() {
     const s = this.state, w = this.world; if (s.won) return null; if (!s.met.includes('elder')) return w.npcs[0]; if (s.king) return w.fires[0]; if (s.embers.length === 4) return w.shrines[4];
     let best = null, bd = 1e9; for (const q of w.shrines) if (q.id !== 'ash' && !s.embers.includes(q.id)) { const d = Math.hypot(q.x * 16 - s.x, q.y * 16 - s.y); if (d < bd) { bd = d; best = q; } } return best;
   }
 
-  levelUp() { const s = this.state; this.ui.title(`Level ${s.level}`, s.level % 2 ? 'One more heart, and a stronger arm' : 'Your arm grows stronger'); this.sound.play('level'); this.fx.play('aura', 0, -4, { follow: this.player, fps: 9 }); this.fx.play('ringo', 0, -6, { follow: this.player, fps: 9 }); }
+  levelUp() { const s = this.state; this.ui.title(tr`Level ${s.level}`, s.level % 2 ? tr('One more heart, and a stronger arm') : tr('Your arm grows stronger')); this.sound.play('level'); this.fx.play('aura', 0, -4, { follow: this.player, fps: 9 }); this.fx.play('ringo', 0, -6, { follow: this.player, fps: 9 }); }
   playerDied() {
     this.sound.play('over'); this.sound.music(null); this.shake(0.7);
-    this.later(1.5, () => this.ui.menu({ title: 'The ember flickers...', width: 200, note: `You wake at ${this.world.fires[this.state.lastFire].name}. A few coins are lost.`, items: [{ label: 'Kindle it again', pick: () => {
-      this.ui.close(); this.fadeThrough(() => { const lost = die(this.state), f = this.world.fires[this.state.lastFire]; this.clearField(); this.player.reset(); this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); if (lost) this.ui.toast(`Lost ${lost} coins`, 'item/coin/0'); });
+    this.later(1.5, () => this.ui.menu({ title: tr('The ember flickers...'), width: 200, note: tr`You wake at ${tr(this.world.fires[this.state.lastFire].name)}. A few coins are lost.`, items: [{ label: tr('Kindle it again'), pick: () => {
+      this.ui.close(); this.fadeThrough(() => { const lost = die(this.state), f = this.world.fires[this.state.lastFire]; this.clearField(); this.player.reset(); this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); if (lost) this.ui.toast(tr`Lost ${lost} coins`, 'item/coin/0'); });
     } }] }));
   }
   /** Records the win on the killing blow, so quitting during the collapse never loses it. */
@@ -322,10 +323,10 @@ export class World extends Phaser.Scene {
     const s = this.state, P = this.player, D = BOSSES[id]; this.boss = null;
     this.secure(id); heal(s, 999); P.hold('p/fire/3', 2.6); this.sound.play('power'); this.fx.play('ringo', P.x, P.y - 12, { fps: 8 }); this.fx.play('spark', at.x, at.y - 10, { fps: 12 });
     const ups = this.wonLevels; this.wonLevels = 0; this.refresh(); this.save();
-    this.ui.title(id === 'ash' ? 'The Hollow King has fallen' : `${D.gift} won`, id === 'ash' ? 'The Hearth fire is yours to carry' : 'A flame joins your ember');
+    this.ui.title(id === 'ash' ? tr('The Hollow King has fallen') : tr`${tr(D.gift)} won`, id === 'ash' ? tr('The Hearth fire is yours to carry') : tr('A flame joins your ember'));
     this.later(2.8, () => {
       if (ups) this.levelUp(ups);
-      this.ui.dialog('hero', id === 'ash' ? 'The whole flame' : D.gift, id === 'ash' ? ['It is warm. After all this, it is only warm.', 'Carry it home. The Great Hearth is waiting.'] : [D.giftText, ...(s.embers.length === 4 ? ['Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.'] : [])], () => this.save());
+      this.ui.dialog('hero', id === 'ash' ? tr('The whole flame') : tr(D.gift), id === 'ash' ? [tr('It is warm. After all this, it is only warm.'), tr('Carry it home. The Great Hearth is waiting.')] : [tr(D.giftText), ...(s.embers.length === 4 ? [tr('Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.')] : [])], () => this.save());
     });
   }
   travel(f) { this.sound.play('magic', { rate: 0.8 }); this.fadeThrough(() => { this.clearField(); this.state.lastFire = f.id; this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); }, () => this.sound.play('ignite', { vol: 0.6 })); }
@@ -334,48 +335,48 @@ export class World extends Phaser.Scene {
   findPrompt() {
     const P = this.player, s = this.state, w = this.world; let best = null, bd = 27;
     const offer = (x, y, text, act, up = 14, extra = 0) => { const d = Math.hypot(P.x - x, P.y - y) - extra; if (d < bd) { bd = d; best = { x, y: y - up, text, act }; } };
-    for (const q of this.folk) offer(q.x, q.y, 'Talk', () => this.talk(q), 18);
+    for (const q of this.folk) offer(q.x, q.y, tr('Talk'), () => this.talk(q), 18);
     for (const f of this.fires) if (Math.abs(f.x - P.x) < 50) {
       const lit = s.fires.includes(f.id), n = w.fires[f.id];
-      if (f.id === 0 && s.king && !s.won) offer(f.x, f.y, 'Give back the flame', () => this.finale(), 24, 8); else if (!lit) offer(f.x, f.y, 'Kindle', () => this.kindle(f, n), 20, 6); else offer(f.x, f.y, 'Rest', () => this.rest(n), 20, 4);
+      if (f.id === 0 && s.king && !s.won) offer(f.x, f.y, tr('Give back the flame'), () => this.finale(), 24, 8); else if (!lit) offer(f.x, f.y, tr('Kindle'), () => this.kindle(f, n), 20, 6); else offer(f.x, f.y, tr('Rest'), () => this.rest(n), 20, 4);
     }
-    w.chests.forEach((c) => { if (!s.chests.includes(c.id) && Math.abs(c.x * 16 - P.x) < 50) offer(c.x * 16 + 8, c.y * 16 + 8, 'Open', () => this.openChest(c)); });
-    if (!this.cat.hide) offer(this.cat.at.x, this.cat.at.y, 'Pet the cat', () => this.petCat(), 16);
+    w.chests.forEach((c) => { if (!s.chests.includes(c.id) && Math.abs(c.x * 16 - P.x) < 50) offer(c.x * 16 + 8, c.y * 16 + 8, tr('Open'), () => this.openChest(c)); });
+    if (!this.cat.hide) offer(this.cat.at.x, this.cat.at.y, tr('Pet the cat'), () => this.petCat(), 16);
     return best;
   }
   talk(q) { const P = this.player, dx = P.x - q.x, dy = P.y - q.y; q.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0; TALK[q.id](this); }
   kindle(f, n) {
     const s = this.state; s.fires.push(f.id); s.lastFire = f.id; heal(s, 999); this.sound.play('ignite'); this.sound.play('success', { vol: 0.5 }); this.fx.play('boom', f.x, f.y - 4, { fps: 16, tint: 0xffd9a0 }); this.fx.burst('fire', f.x, f.y - 4, 12, { speed: 60, up: 120, g: 90, life: 0.9 }); this.shake(0.25);
-    this.ui.title(n.name, 'Campfire kindled'); const ups = gainXp(s, 12); if (ups) this.levelUp(ups); this.save();
+    this.ui.title(tr(n.name), tr('Campfire kindled')); const ups = gainXp(s, 12); if (ups) this.levelUp(ups); this.save();
   }
   rest(n) {
     const ui = this.ui, s = this.state, many = s.fires.length > 1; s.lastFire = n.id;
-    const sleep = (clock) => { ui.close(); this.fadeThrough(() => { heal(s, 999); if (clock !== undefined) { if (clock < s.clock || s.clock < 0.24) s.day++; s.clock = clock; } this.clearField(); this.save(); }, () => { this.sound.play('heal'); ui.toast('Rested. Progress saved.', 'p/fire/3'); }); };
+    const sleep = (clock) => { ui.close(); this.fadeThrough(() => { heal(s, 999); if (clock !== undefined) { if (clock < s.clock || s.clock < 0.24) s.day++; s.clock = clock; } this.clearField(); this.save(); }, () => { this.sound.play('heal'); ui.toast(tr('Rested. Progress saved.'), 'p/fire/3'); }); };
     heal(s, 999); this.save();
-    ui.menu({ title: n.name, width: 200, note: 'Your wounds close by the fire. Progress saved.', items: [{ label: 'Rest until morning', pick: () => sleep(0.29) }, { label: 'Rest until night', pick: () => sleep(0.82) }, { label: 'Travel to another fire', dim: many ? null : 'Kindle more campfires first', pick: () => ui.map({ travel: true, sel: Math.max(0, this.world.fires.filter((f) => s.fires.includes(f.id)).findIndex((f) => f.id === n.id)) }) }, { label: 'Leave', pick: () => ui.close() }], back: () => ui.close() });
+    ui.menu({ title: tr(n.name), width: 200, note: tr('Your wounds close by the fire. Progress saved.'), items: [{ label: tr('Rest until morning'), pick: () => sleep(0.29) }, { label: tr('Rest until night'), pick: () => sleep(0.82) }, { label: tr('Travel to another fire'), dim: many ? null : tr('Kindle more campfires first'), pick: () => ui.map({ travel: true, sel: Math.max(0, this.world.fires.filter((f) => s.fires.includes(f.id)).findIndex((f) => f.id === n.id)) }) }, { label: tr('Leave'), pick: () => ui.close() }], back: () => ui.close() });
   }
   openChest(c) {
     const s = this.state, x = c.x * 16 + 8, y = c.y * 16 + 14; s.chests.push(c.id); this.refresh(); this.sound.play('secret'); this.fx.play('spark', x, y - 8, { fps: 12 });
-    if (c.id === 3 || c.id === 11) { s.vessels++; heal(s, 999); this.player.hold('item/container', 1.5); this.ui.title('Heart Vessel', 'One more heart, for good'); this.sound.play('power'); }
+    if (c.id === 3 || c.id === 11) { s.vessels++; heal(s, 999); this.player.hold('item/container', 1.5); this.ui.title(tr('Heart Vessel'), tr('One more heart, for good')); this.sound.play('power'); }
     else {
       // Loot is credited at once; the flying items are only for show, so quitting early never loses it.
       let coins = c.rich ? 16 + (c.id % 5) * 3 : 7 + (c.id % 4) * 2; let tonic = c.rich || c.id % 3 === 0; const ore = c.rich ? 3 : c.id % 3 === 1 ? 2 : 0;
       if (tonic) { if (s.potions < maxPotions(s)) s.potions++; else { coins += 15; tonic = false; } } s.coins += coins; s.ore += ore;
       const show = { paid: true }; this.fx.drop('coin', x, y + 6, coins, show); this.fx.drop('ore', x, y + 6, ore, show); if (tonic) this.fx.drop('potion', x, y + 6, 1, show);
-      this.ui.toast([`${coins} coins`, ore && `${ore} ore`, tonic && 'a tonic'].filter(Boolean).join(', '), 'item/coin/0');
+      this.ui.toast([tr`${coins} coins`, ore && tr`${ore} ore`, tonic && tr('a tonic')].filter(Boolean).join(', '), 'item/coin/0');
     }
     this.save();
   }
   petCat() {
     const s = this.state, st = questState(s, 'cat'); this.sound.play('voice', { rate: 2.2 }); this.fx.burst('pink', this.cat.at.x, this.cat.at.y - 8, 6, { speed: 26, up: 50, g: 50, life: 1 });
-    if (st === 'done') return this.ui.dialog('cat', 'Biscuit', 'Prrrrrt.');
-    startQuest(s, 'cat'); questEvent(s, 'flag', 'cat'); this.ui.dialog('cat', 'Biscuit', ['Mrow?', 'He sniffs your ember, decides you are warm, and trots off toward the village.'], () => { this.refresh(); this.ui.toast('Tell Pip that Biscuit is safe', 'item/petal'); this.sound.play('success', { vol: 0.6 }); this.save(); });
+    if (st === 'done') return this.ui.dialog('cat', 'Biscuit', tr('Prrrrrt.'));
+    startQuest(s, 'cat'); questEvent(s, 'flag', 'cat'); this.ui.dialog('cat', 'Biscuit', [tr('Mrow?'), tr('He sniffs your ember, decides you are warm, and trots off toward the village.')], () => { this.refresh(); this.ui.toast(tr('Tell Pip that Biscuit is safe'), 'item/petal'); this.sound.play('success', { vol: 0.6 }); this.save(); });
   }
   finale() {
     const s = this.state, f = this.fires[0]; this.ending = true; this.calm = true; this.player.hold('p/fire/3', 2.2); this.sound.play('power'); this.sound.music('ending');
     for (let i = 0; i < 14; i++) this.later(0.9 + i * 0.22, () => { this.fx.play(i % 3 ? 'spark' : 'boom', f.x + (Math.random() - 0.5) * 90, f.y - 10 + (Math.random() - 0.5) * 60, { fps: 12, depth: 4090 }); this.sound.play('ignite', { vol: 0.35 }); this.shake(0.2); });
     this.later(1.4, () => { s.clock = 0.3; });
-    this.later(4.4, () => this.ui.dialog('elder', 'Elder Maren', ENDING, () => { s.won = true; this.save(); this.ui.dialog(null, 'Emberwild', [`Days on the road: ${s.day}. Foes beaten: ${s.kills}. Fires lit: ${s.fires.length} of ${this.world.fires.length}.`, CREDITS], () => { this.calm = false; this.ui.title('The Hearth burns', 'Thank you for playing'); this.later(20, () => { this.ending = false; }); }); }));
+    this.later(4.4, () => this.ui.dialog('elder', tr('Elder Maren'), ENDING.map((p) => tr(p)), () => { s.won = true; this.save(); this.ui.dialog(null, 'Emberwild', [tr`Days on the road: ${s.day}. Foes beaten: ${s.kills}. Fires lit: ${s.fires.length} of ${this.world.fires.length}.`, tr(CREDITS)], () => { this.calm = false; this.ui.title(tr('The Hearth burns'), tr('Thank you for playing')); this.later(20, () => { this.ending = false; }); }); }));
   }
 
   // --- simulation -------------------------------------------------------------------------------------------------
@@ -417,7 +418,7 @@ export class World extends Phaser.Scene {
     const tx = this.player.x >> 4, ty = this.player.y >> 4, home = Math.hypot(tx - 128, ty - 128) < 20, b = this.world.biome[idx(tx, ty)], name = home ? 'Hearthvale' : BIOME_NAMES[b], shrine = this.world.shrines.find((q) => Math.hypot(q.x - tx, q.y - ty) < 13);
     const label = shrine ? shrine.name : name;
     if (!b && !home) return;
-    if (label !== this.zoneName) { if (this.zoneNext !== label) { this.zoneNext = label; return; } this.zoneName = label; const tag = 'z:' + label.slice(0, 18); if (!s.met.includes(tag)) { s.met.push(tag); if (!this.boss?.awake) this.ui.title(label, shrine ? 'A guardian waits here' : home ? 'The last warm village' : ''); } }
+    if (label !== this.zoneName) { if (this.zoneNext !== label) { this.zoneNext = label; return; } this.zoneName = label; const tag = 'z:' + label.slice(0, 18); if (!s.met.includes(tag)) { s.met.push(tag); if (!this.boss?.awake) this.ui.title(tr(label), shrine ? tr('A guardian waits here') : home ? tr('The last warm village') : ''); } }
   }
   soundtrack() {
     if (!this.started) return this.sound.music('title'); if (this.player.dead || this.boss?.dying) return; if (this.ending) return this.sound.music('ending');

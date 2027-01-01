@@ -2,9 +2,12 @@
 import { maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL } from './rules/state.js';
 import { W, H } from './rules/worldgen.js';
 import { TITLE, TAGLINE } from './content.js';
-import { buildFont, FONT_H } from './font.js';
+import { ACCENT_H, buildFont, FONT_H } from './font.js';
+import { tr } from './lang.js';
 import { layout } from './touch.js';
 
+const CELL_H = ACCENT_H + FONT_H;
+const VOICE = { elder: 1, smith: 4, merchant: 1, captain: 1, herbalist: 1, child: 3, cat: 2, hero: 4 }; // how high each one speaks
 const INK = '#141b1b', CREAM = '#f2eaf1', ORANGE = '#ffad5d', RUST = '#e66a3a', BROWN = '#7d3e24', TEXT = '#3a2a33', DIM = '#75615a', GOLD = '#ffe08a', RED = '#e2384d';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // The logo uses the art pack's heavy lettering. Its R reads as an A at that size, so the logo draws its own.
@@ -26,7 +29,7 @@ export class UI {
     Object.assign(this, { cv: canvas, g: canvas.getContext('2d'), atlas, frames, input, sound });
     this.modal = null; this.toasts = []; this.banner = null; this.floats = []; this.fade = 0; this.fadeTo = 0; this.hurt = 0; this.t = 0; this.tints = {}; this.edges = {}; this.lines = new Map();
     this.loadLogoFont(fontImage);
-    this.letters = buildFont(); const c = (this.fontMask = document.createElement('canvas')); c.width = this.letters.width; c.height = FONT_H; this.letters.paint(c.getContext('2d'));
+    this.letters = buildFont(); const c = (this.fontMask = document.createElement('canvas')); c.width = this.letters.width; c.height = CELL_H; this.letters.paint(c.getContext('2d'));
   }
 
   // --- drawing primitives -----------------------------------------------------------------------------------------
@@ -57,25 +60,25 @@ export class UI {
     // Most lines are the same frame after frame, so each is drawn letter by letter once and then copied whole.
     const key = `${color}|${shadow}|${scale}|${s}`; let c = this.lines.get(key);
     if (!c) {
-      c = document.createElement('canvas'); c.width = w + scale * 2; c.height = (FONT_H + 2) * scale; const g = this.g; this.g = c.getContext('2d'); this.g.imageSmoothingEnabled = false;
-      if (shadow) this.runEdge(s, scale, scale, shadow, scale); this.run(s, scale, scale, color, scale); this.g = g;
+      c = document.createElement('canvas'); c.width = w + scale * 2; c.height = (CELL_H + 2) * scale; const g = this.g; this.g = c.getContext('2d'); this.g.imageSmoothingEnabled = false;
+      const top = scale * (1 + ACCENT_H); if (shadow) this.runEdge(s, scale, top, shadow, scale); this.run(s, scale, top, color, scale); this.g = g;
       if (this.lines.size >= 300) this.lines.delete(this.lines.keys().next().value); this.lines.set(key, c);
     }
-    this.g.drawImage(c, x - scale, y - scale);
+    this.g.drawImage(c, x - scale, y - scale * (1 + ACCENT_H));
     return w;
   }
   run(s, x, y, color, k) {
     const f = this.font(color);
-    for (const ch of s) { const q = this.glyph(ch); if (q.x) this.g.drawImage(f, q.x, 0, q.w, FONT_H, x, y, q.w * k, FONT_H * k); x += (q.w + 1) * k; }
+    for (const ch of s) { const q = this.glyph(ch); if (q.x) this.g.drawImage(f, q.x, 0, q.w, CELL_H, x, y - ACCENT_H * k, q.w * k, CELL_H * k); x += (q.w + 1) * k; }
   }
   /** The same letters grown by one pixel all round, so an outline costs one draw per letter instead of eight. */
   runEdge(s, x, y, color, k) {
     let f = this.edges[color];
     if (!f) {
-      f = this.edges[color] = document.createElement('canvas'); f.width = this.letters.width * 3; f.height = FONT_H + 2; const g = f.getContext('2d'), src = this.font(color);
-      for (const q of Object.values(this.letters.at)) if (q.x) for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) g.drawImage(src, q.x, 0, q.w, FONT_H, q.x * 3 + dx, dy, q.w, FONT_H);
+      f = this.edges[color] = document.createElement('canvas'); f.width = this.letters.width * 3; f.height = CELL_H + 2; const g = f.getContext('2d'), src = this.font(color);
+      for (const q of Object.values(this.letters.at)) if (q.x) for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) g.drawImage(src, q.x, 0, q.w, CELL_H, q.x * 3 + dx, dy, q.w, CELL_H);
     }
-    for (const ch of s) { const q = this.glyph(ch); if (q.x) this.g.drawImage(f, q.x * 3, 0, q.w + 2, FONT_H + 2, x - k, y - k, (q.w + 2) * k, (FONT_H + 2) * k); x += (q.w + 1) * k; }
+    for (const ch of s) { const q = this.glyph(ch); if (q.x) this.g.drawImage(f, q.x * 3, 0, q.w + 2, CELL_H + 2, x - k, y - (1 + ACCENT_H) * k, (q.w + 2) * k, (CELL_H + 2) * k); x += (q.w + 1) * k; }
   }
   wrap(s, w) {
     const out = [];
@@ -137,7 +140,7 @@ export class UI {
     if (m.type === 'dialog') {
       const full = m.pages[m.i].length, before = Math.floor(m.n);
       m.n = Math.min(full, m.n + dt * 55);
-      if (Math.floor(m.n) !== before && Math.floor(m.n) % 3 === 0) this.sound.play('voice', { vol: 0.22, rate: 1 + (m.name.length % 5) * 0.12, gap: 0.05 });
+      if (Math.floor(m.n) !== before && Math.floor(m.n) % 3 === 0) this.sound.play('voice', { vol: 0.22, rate: 1 + (VOICE[m.face] ?? 2) * 0.12, gap: 0.05 });
       if (inp.take('interact', 'accept', 'attack', 'click', 'back')) {
         inp.clear();
         if (m.n < full) m.n = full;
@@ -288,7 +291,7 @@ export class UI {
       g.globalAlpha = 1 - p; this.rect(x, L.top + L.lh - p * (L.lh + 8), i % 3 ? 1 : 2, i % 3 ? 1 : 2, i % 2 ? GOLD : ORANGE);
     }
     g.globalAlpha = 1;
-    const tw = this.text(TAGLINE, cx, L.top + L.lh + 5, CREAM, { align: 'center', shadow: INK });
+    const tw = this.text(tr(TAGLINE), cx, L.top + L.lh + 5, CREAM, { align: 'center', shadow: INK });
     for (const side of [-1, 1]) { const x = Math.round(cx + side * (tw / 2 + 12)); this.rect(x - 6, L.top + L.lh + 8, 12, 3, INK); this.rect(x - 5, L.top + L.lh + 9, 10, 1, ORANGE); }
   }
 
@@ -300,7 +303,7 @@ export class UI {
       const v = clamp(s.hp - i * 4, 0, 4), low = game.settings.shake && s.hp <= 6 && i * 4 < s.hp ? Math.round(Math.sin(this.t * 9)) : 0;
       this.sprite(`ui/heart/${v}`, 5 + (i % per) * 15, 5 + Math.floor(i / per) * 13 + low);
     }
-    const bx = Math.max(36, 12 + this.text(`Lv ${s.level}`, 7, y, GOLD, sh));
+    const bx = Math.max(36, 12 + this.text(tr`Lv ${s.level}`, 7, y, GOLD, sh));
     this.bar(bx, y + 2, 54, 3, s.level >= MAX_LEVEL ? 1 : s.xp / xpToNext(s.level), '#7fd0e8');
     let x = 7; const row = y + 12;
     const item = (icon, n, dx = 0, dy = 0, color = CREAM) => { this.sprite(icon, x + dx, row + dy); x += 13; x += this.text(n, x, row + 1, color, sh) + 8; };
@@ -327,7 +330,7 @@ export class UI {
     const b = game.boss;
     if (b && b.awake) {
       const w = Math.min(220, this.w - 60), bx = Math.round((this.w - w) / 2), by = this.h - 18;
-      this.text(b.def.name, this.w / 2, by - 13, CREAM, { align: 'center', ...sh }); this.bar(bx, by, w, 5, b.shown / b.maxHp, '#fff0c0'); this.rect(bx, by, Math.round((w * Math.max(0, b.hp)) / b.maxHp), 5, RED);
+      this.text(tr(b.def.name), this.w / 2, by - 13, CREAM, { align: 'center', ...sh }); this.bar(bx, by, w, 5, b.shown / b.maxHp, '#fff0c0'); this.rect(bx, by, Math.round((w * Math.max(0, b.hp)) / b.maxHp), 5, RED);
     }
     if (game.hint && !this.modal) { this.g.globalAlpha = clamp(game.hint.t * 2, 0, 1); const hw = this.width(game.hint.text) + 14; this.plate(Math.round((this.w - hw) / 2), this.h - 38, hw, 17); this.text(game.hint.text, this.w / 2, this.h - 34, CREAM, { align: 'center', ...sh }); this.g.globalAlpha = 1; }
   }
@@ -421,7 +424,7 @@ export class UI {
     // The panel widens for long rows, and grows to hold the longest note, so nothing is cut or jumps while browsing.
     const rowW = (it) => { const v = val(it); return this.width(it.label) + (it.icon ? 15 : 0) + (v === undefined ? 0 : (it.level ? 120 : this.width(v) + (it.adjust ? 34 : 0)) + 10) + 32; };
     const w = Math.min(this.w - 16, Math.max(m.width || 200, this.width(m.title) + 32, ...m.items.map(rowW)));
-    const noteOf = (it) => (it.note === undefined ? m.note : it.note + (this.input.usingTouch && it.right !== undefined && !it.dim && !it.off ? (m.items[m.armed] === it ? ' Tap again to choose.' : ' Tap twice to choose.') : ''));
+    const noteOf = (it) => (it.note === undefined ? m.note : it.note + (this.input.usingTouch && it.right !== undefined && !it.dim && !it.off ? (m.items[m.armed] === it ? tr(' Tap again to choose.') : tr(' Tap twice to choose.')) : ''));
     const noteLines = (text) => String(text).split('   ').flatMap((part) => this.wrap(part, w - 28)), tall = m.note ? Math.max(2, ...m.items.map((it) => noteLines(noteOf(it)).length)) : 0, noteH = tall ? tall * 12 + 6 : 0;
     const top = game.started ? 4 : this.titleLayout().bottom + 4, show = Math.min(n, Math.max(3, Math.floor((this.h - top - 4 - 34 - noteH) / rowH)));
     m.scroll = clamp(m.scroll, m.sel - show + 1, m.sel); m.scroll = clamp(m.scroll, 0, Math.max(0, n - show));
@@ -469,13 +472,13 @@ export class UI {
       const [a, b] = at(f); if (lit) this.sprite(`p/fire/${2 + (Math.floor(this.t * 8 + f.id) % 3)}`, a - 4, b - 8); else { this.rect(a - 2, b - 2, 4, 4, INK); this.rect(a - 1, b - 1, 2, 2, '#8d977f'); }
     }
     const [px, py] = at({ x: s.x / 16 - 0.5, y: s.y / 16 - 0.5 }); this.rect(px - 3, py - 3, 6, 6, INK); this.rect(px - 2, py - 2, 4, 4, !game.settings.flash || this.t % 0.6 < 0.3 ? '#ffffff' : GOLD);
-    let label = 'Island of Hearthvale';
-    if (m.travel && m.list) { const f = m.list[clamp(m.sel, 0, m.list.length - 1)], [a, b] = at(f); g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(a - 7.5, b - 11.5, 15, 16); g.strokeRect(a - 5.5, b - 9.5, 11, 12); g.strokeStyle = GOLD; g.strokeRect(a - 6.5, b - 10.5, 13, 14); label = `Travel to: ${f.name}`; }
+    let label = tr('Island of Hearthvale');
+    if (m.travel && m.list) { const f = m.list[clamp(m.sel, 0, m.list.length - 1)], [a, b] = at(f); g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(a - 7.5, b - 11.5, 15, 16); g.strokeRect(a - 5.5, b - 9.5, 11, 12); g.strokeStyle = GOLD; g.strokeRect(a - 6.5, b - 10.5, 13, 14); label = tr`Travel to: ${tr(f.name)}`; }
     const lw = this.width(label) + 16; this.rect(this.w / 2 - lw / 2, y - 5, lw, 13, INK); this.rect(this.w / 2 - lw / 2 + 1, y - 4, lw - 2, 11, BROWN); this.text(label, this.w / 2, y - 2, GOLD, { align: 'center' });
     // Only explored cells that hold land count, so open sea never inflates the figure.
     if (!this.land) { this.land = new Uint8Array(CELLS * CELLS); game.world.reach.forEach((r, i) => { if (r) this.land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1; }); }
     const found = Math.round((ex.reduce((q, v, i) => q + (v & this.land[i]), 0) / game.landCells) * 100);
-    const foot = m.travel ? this.input.say('Arrows: choose   E: travel   Esc: back', 'D-pad: choose   Y: travel   B: back', 'Tap a fire, then tap it again to travel') : `Explored ${Math.min(100, found)}%    Chests ${s.chests.length}/${game.world.chests.length}    ${this.input.say('Tab: close', 'B: close', 'Tap: close')}`, fw = this.width(foot) + 14;
+    const foot = m.travel ? this.input.say(tr('Arrows: choose   E: travel   Esc: back'), tr('D-pad: choose   Y: travel   B: back'), tr('Tap a fire, then tap it again to travel')) : tr`Explored ${Math.min(100, found)}%    Chests ${s.chests.length}/${game.world.chests.length}    ${this.input.say(tr('Tab: close'), tr('B: close'), tr('Tap: close'))}`, fw = this.width(foot) + 14;
     this.plate(Math.round((this.w - fw) / 2), y + size + 15, fw, 13); this.text(foot, this.w / 2, y + size + 17, CREAM, { align: 'center', shadow: INK }); this.cross(m, x + pw, y);
   }
 }

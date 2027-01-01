@@ -1,5 +1,6 @@
 // Guardians. Each fight is a script built from a few shared moves (chase, charge, leap, zones, bullet patterns), written
 // as generators: every `yield` waits one frame and receives the elapsed time.
+import { tr } from './lang.js';
 import { bossStats } from './rules/state.js';
 import { boxFree, moveBox } from './rules/motion.js';
 
@@ -28,7 +29,7 @@ export class Boss {
   get rage() { return this.phase > 1 ? 1.28 : 1; }
 
   wake() {
-    const G = this.G; this.reset(); this.awake = true; this.def = { ...this.def }; G.ui.title(this.def.name, this.def.title); G.sound.play('alert', { rate: 0.6 }); G.sound.play('slam'); G.shake(0.6);
+    const G = this.G; this.reset(); this.awake = true; this.def = { ...this.def }; G.ui.title(tr(this.def.name), tr(this.def.title)); G.sound.play('alert', { rate: 0.6 }); G.sound.play('slam'); G.shake(0.6);
     for (let i = 0; i < 44; i++) this.ring.push(G.take('p/fire/2').setOrigin(0.5, 0.9).setTint(this.look.fire));
     this.script = this.run(); this.script.next(0);
     G.save(); // so that leaving mid-fight never loses progress

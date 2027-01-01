@@ -1,4 +1,5 @@
 // Common enemies. Every attack is announced first: the foe stops, shakes and glows, then commits.
+import { tr } from './lang.js';
 import { moveBox, clearLine, boxSweep, TILE } from './rules/motion.js';
 import { FieldCache } from './rules/flow.js';
 import { Buckets, mayAttack, spreadPush } from './rules/pack.js';
@@ -207,8 +208,8 @@ export class Foe {
     const G = this.G, s = G.state, D = this.def; this.gone = true; this.release(); s.kills++;
     G.fx.play('smoke', this.x, this.y - 6, { fps: 15 }); G.fx.burst('px', this.x, this.y - 4, 8, { speed: 120, up: 90, tint: 0xffe08a }); G.sound.play('kill', { vol: 0.8 }); G.freeze(0.07);
     G.fx.drop('coin', this.x, this.y, Math.max(1, Math.round(D.coins * (0.7 + Math.random() * 0.6)))); if (Math.random() < 0.2) G.fx.drop('heart', this.x, this.y); if (Math.random() < 0.035) G.fx.drop('potion', this.x, this.y);
-    G.ui.float(this.x, this.y - 26, `${D.xp} xp`, '#7fd0e8'); const ups = gainXp(s, D.xp); if (ups) G.levelUp(ups);
-    for (const id of questEvent(s, 'kill', this.kind)) { G.ui.toast(`${QUESTS[id].name}: done! Return to the village`, 'item/petal'); G.sound.play('success', { vol: 0.6 }); }
+    G.ui.float(this.x, this.y - 26, tr`${D.xp} xp`, '#7fd0e8'); const ups = gainXp(s, D.xp); if (ups) G.levelUp(ups);
+    for (const id of questEvent(s, 'kill', this.kind)) { G.ui.toast(tr`${tr(QUESTS[id].name)}: done! Return to the village`, 'item/petal'); G.sound.play('success', { vol: 0.6 }); }
     if (this.camp && !G.enemies.some((o) => o !== this && !o.gone && o.camp === this.camp)) { this.camp.cool = G.time0 + 240; }
   }
   draw() {

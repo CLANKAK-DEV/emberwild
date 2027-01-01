@@ -1,4 +1,5 @@
 // The ember-bearer: movement, sword combo, roll, spin, bolt and tonics.
+import { tr } from './lang.js';
 import { moveBox } from './rules/motion.js';
 import { T } from './rules/worldgen.js';
 import { damage, drinkPotion, hasGift, heal, maxHp, power, SWORDS } from './rules/state.js';
@@ -37,7 +38,7 @@ export class Player {
       if (this.mode !== 'roll' && this.mode !== 'hurt' && this.mode !== 'item') this.tryRoll(ax, moving);
       if (inp.take('potion')) {
         if (drinkPotion(s)) { G.sound.play('heal'); G.fx.play('aura', 0, -4, { follow: this, fps: 11 }); G.ui.float(this.x, this.y - 20, '+4', '#ff9b86'); }
-        else { G.sound.play('cancel', { vol: 0.5 }); const why = s.potions ? 'You are already at full health' : 'No tonics left'; if (G.boss?.awake) G.ui.toast(why); else G.hintText(why); }
+        else { G.sound.play('cancel', { vol: 0.5 }); const why = s.potions ? tr('You are already at full health') : tr('No tonics left'); if (G.boss?.awake) G.ui.toast(why); else G.hintText(why); }
       }
     }
 

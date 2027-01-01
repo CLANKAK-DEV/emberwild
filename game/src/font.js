@@ -1,6 +1,7 @@
 // The game's own text font, drawn for legibility: 7 px capitals, 5 px small letters and 2 px tails.
 // Each glyph lists its rows from the top; '#' is a pixel. Rows left out at the bottom are empty.
 export const FONT_H = 9;
+export const ACCENT_H = 2; // rows above a line that only accents use
 const G = {
   'A': '.###. #...# #...# ##### #...# #...# #...#', 'B': '####. #...# #...# ####. #...# #...# ####.', 'C': '.###. #...# #.... #.... #.... #...# .###.',
   'D': '####. #...# #...# #...# #...# #...# ####.', 'E': '##### #.... #.... ####. #.... #.... #####', 'F': '##### #.... #.... ####. #.... #.... #....',
@@ -29,14 +30,22 @@ const G = {
   '/': '...# ...# ..#. ..#. .#.. .#.. #... ', '\\': '#... #... .#.. .#.. ..#. ..#. ...#', '|': '# # # # # # # # #', '(': '.# #. #. #. #. #. .#', ')': '#. .# .# .# .# .# #.',
   '[': '## #. #. #. #. #. ##', ']': '## .# .# .# .# .# ##', '{': '.## .#. .#. #.. .#. .#. .##', '}': '##. .#. .#. ..# .#. .#. ##.', '<': '...# ..#. .#.. #... .#.. ..#. ...#', '>': '#... .#.. ..#. ...# ..#. .#.. #...',
   '%': '##..# ##..# ...#. ..#.. .#... #..## #..##', '#': '.#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.', '*': '..... #.#.# .###. ##### .###. #.#.#', '&': '.##.. #..#. #.#.. .#... #.#.# #..#. .##.#',
+  'œ': '........ ........ .###.##. #...#..# #...#### #...#... .###.###', 'Œ': '.####### #...#... #...#... #...###. #...#... #...#... .#######', 'ç': '.... .... .### #... #... #... .### ..#. .#..', 'Ç': '.###. #...# #.... #.... #.... #...# .###. ..#.. .#...',
+  '«': '...... ...... ..#..# .#..#. #..#.. .#..#. ..#..#', '»': '...... ...... #..#.. .#..#. ..#..# .#..#. #..#..',
   '$': '..#.. .#### #.#.. .###. ..#.# ####. ..#..', '@': '.###. #...# #.### #.#.# #.### #.... .###.', '^': '..#.. .#.#. #...#', '~': '..... ..... .#..# #.##.', '`': '#. .#', '…': '..... ..... ..... ..... ..... ..... #.#.#',
 };
+// Accented letters start ACCENT_H rows higher. Small letters keep a clear row under the mark; capitals are one row shorter.
+const MARK = { acute: ['...#.', '..#..'], grave: ['.#...', '..#..'], hat: ['..#..', '.#.#.'], dots: ['.....', '.#.#.'] }, NONE = '.....';
+const CAPS = { A: ['.###.', '#...#', '#####', '#...#', '#...#', '#...#'], E: ['#####', '#....', '####.', '#....', '#....', '#####'], O: ['.###.', '#...#', '#...#', '#...#', '#...#', '.###.'], U: ['#...#', '#...#', '#...#', '#...#', '#...#', '.###.'], I: ['.###.', '..#..', '..#..', '..#..', '..#..', '.###.'] };
+const TALL = { 'î': ['...', '.#.', '#.#', '...', '.#.', '.#.', '.#.', '.#.', '.#.'], 'ï': ['...', '...', '#.#', '...', '.#.', '.#.', '.#.', '.#.', '.#.'] };
+for (const [ch, base, mark] of [['é', 'e', 'acute'], ['à', 'a', 'grave'], ['è', 'e', 'grave'], ['ù', 'u', 'grave'], ['â', 'a', 'hat'], ['ê', 'e', 'hat'], ['ô', 'o', 'hat'], ['û', 'u', 'hat'], ['ë', 'e', 'dots'], ['ü', 'u', 'dots']]) TALL[ch] = [NONE, ...MARK[mark], NONE, ...G[base].split(' ').slice(2)];
+for (const [ch, base, mark] of [['É', 'E', 'acute'], ['À', 'A', 'grave'], ['Â', 'A', 'hat'], ['È', 'E', 'grave'], ['Ê', 'E', 'hat'], ['Ë', 'E', 'dots'], ['Î', 'I', 'hat'], ['Ï', 'I', 'dots'], ['Ô', 'O', 'hat'], ['Ù', 'U', 'grave'], ['Û', 'U', 'hat']]) TALL[ch] = [...MARK[mark], NONE, ...CAPS[base]];
 const SAME = { '\u00a0': ' ', '’': "'", '‘': "'", '“': '"', '”': '"', '—': '–' };
 
-/** Paints every glyph into one strip. Returns the strip and where each letter sits in it. */
+/** Paints every glyph into one strip, ACCENT_H + FONT_H rows high. Returns the strip and where each letter sits in it. */
 export function buildFont() {
-  const at = { ' ': { x: 0, w: 3 } }, rows = Object.entries(G).map(([ch, q]) => [ch, q.trim().split(' ')]);
+  const at = { ' ': { x: 0, w: 3 } }, rows = [...Object.entries(G).map(([ch, q]) => [ch, q.trim().split(' '), ACCENT_H]), ...Object.entries(TALL).map(([ch, q]) => [ch, q, 0])];
   let x = 4; for (const [ch, r] of rows) { at[ch] = { x, w: r[0].length }; x += r[0].length + 1; }
   for (const [from, to] of Object.entries(SAME)) at[from] = at[to];
-  return { width: x, at, paint(g) { g.fillStyle = '#fff'; for (const [ch, r] of rows) r.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') g.fillRect(at[ch].x + i, j, 1, 1); }); }, glyphs: G };
+  return { width: x, at, paint(g) { g.fillStyle = '#fff'; for (const [ch, r, top] of rows) r.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') g.fillRect(at[ch].x + i, top + j, 1, 1); }); }, glyphs: G, tall: TALL };
 }
