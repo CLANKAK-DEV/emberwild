@@ -10,9 +10,9 @@ function setup() {
   for (const k of Object.keys(on)) delete on[k];
   const own = {}, input = new Input({ addEventListener: (n, f) => { own[n] = f; } }), e = (id, x, y) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y });
   const ui = Object.assign(Object.create(UI.prototype), { input, k: 1, w: 600, h: 270, sound: { play() {} }, toast() {} });
-  return { input, ui, down: (id, x, y) => own.pointerdown(e(id, x, y)), move: (id, x, y) => own.pointermove(e(id, x, y)), up: (id, x, y) => on.pointerup.forEach((f) => f(e(id, x, y))),
+  return { input, ui, press: (x, y) => own.pointerdown({ pointerType: 'mouse', button: 0, clientX: x, clientY: y }), down: (id, x, y) => own.pointerdown(e(id, x, y)), move: (id, x, y) => own.pointermove(e(id, x, y)), up: (id, x, y) => on.pointerup.forEach((f) => f(e(id, x, y))),
     // A menu as drawMenu leaves it: rows 30 high from y = 0, volume bars from x = 100 to 200, five rows in view.
-    menu: (items) => { const m = { items, sel: 0, scroll: 0, show: 5 }; m.draw = () => { m.rows = items.map((it, i) => (i < m.scroll || i >= m.scroll + 5 ? { x: -99, y: -99, w: 0, h: 0 } : { x: 0, y: (i - m.scroll) * 30, w: 300, h: 30, ...(it.level && { less: { x: 80, w: 20 }, more: { x: 200, w: 20 }, bar: { x: 100, w: 100 } }) })); }; m.draw(); return m; } };
+    menu: (items) => { const m = { type: 'menu', items, sel: 0, scroll: 0, show: 5 }; m.draw = () => { m.rows = items.map((it, i) => (i < m.scroll || i >= m.scroll + 5 ? { x: -99, y: -99, w: 0, h: 0 } : { x: 0, y: (i - m.scroll) * 30, w: 300, h: 30, ...(it.level && { less: { x: 80, w: 20 }, more: { x: 200, w: 20 }, bar: { x: 100, w: 100 } }) })); }; m.draw(); return m; } };
 }
 const PAD = layout(600, 270, 1, {});
 const volume = () => { const q = { v: 0.5, level: () => q.v, setLevel: (v) => { q.v = v; }, adjust: (d) => { q.v += d / 10; } }; return q; };
@@ -53,4 +53,34 @@ test('touch menus: a tap on a volume bar still sets it', () => {
 test('touch menus: notices wait while the phone is upright', () => {
   const { ui } = setup(), game = { upright: { matches: true }, player: {}, state: { embers: [] } }; Object.assign(ui, { t: 0, modal: null, toasts: [{ t: 0 }], banner: { t: 0 }, floats: [], fade: 0, fadeTo: 0, hurt: 0 });
   ui.update(1, game); assert.equal(ui.toasts[0].t, 0); assert.equal(ui.banner.t, 0); game.upright.matches = false; ui.update(1, game); assert.equal(ui.toasts[0].t, 1); assert.equal(ui.banner.t, 1);
+});
+
+// A browser opens its file chooser only from inside a real click or key press, never a frame later.
+test('file rows: a tap waits for the browser\'s own click', () => {
+  const { input, ui, down, up, menu } = setup(); let n = 0; const m = ui.modal = menu([{ label: 'Load', real: true, pick: () => n++ }, { label: 'b', pick() {} }]);
+  down(1, 50, 15); up(1, 50, 15); ui.updateMenu(m, input); assert.equal(n, 0, 'not from a frame'); ui.gesture(true); assert.equal(n, 1); ui.gesture(true); assert.equal(n, 1, 'once per tap');
+  down(1, 50, 15); up(1, 50, 15); ui.gesture(true); assert.equal(n, 2, 'also when the click comes before the next frame');
+});
+test('file rows: letting go outside the row cancels', () => {
+  const { input, ui, down, up, menu } = setup(); let n = 0; const m = ui.modal = menu([{ label: 'Load', real: true, pick: () => n++ }]);
+  down(1, 50, 15); up(1, 50, 15); ui.updateMenu(m, input); input.mouse.y = 250; ui.gesture(true); assert.equal(n, 0); input.mouse.y = 15; ui.gesture(true); assert.equal(n, 0);
+});
+test('file rows: the Enter key and a gamepad work too, and other menus are left alone', () => {
+  const { input, ui, menu } = setup(); let n = 0, k = 0; const m = ui.modal = menu([{ label: 'Load', real: true, pick: () => n++ }]); input.usingTouch = false;
+  input.press('accept'); ui.gesture(false); assert.equal(n, 1); ui.gesture(false); assert.equal(n, 1);
+  input.usingPad = true; input.press('attack'); ui.updateMenu(m, input); assert.equal(n, 2);
+  ui.modal = menu([{ label: 'x', pick: () => k++ }]); input.usingPad = false; input.press('accept'); ui.gesture(false); assert.equal(k, 0, 'ordinary rows still wait for the frame'); ui.updateMenu(ui.modal, input); assert.equal(k, 1); ui.modal = null; ui.gesture(true);
+});
+test('file rows: a key never opens what an earlier, unfinished press was on', () => {
+  const { input, ui, down, up, menu } = setup(); let n = 0; const m = ui.modal = menu([{ label: 'Load', real: true, pick: () => n++ }]);
+  down(1, 50, 15); up(1, 50, 15); ui.updateMenu(m, input); input.press('down'); ui.gesture(false); assert.equal(n, 0);
+});
+test('file rows: the mouse takes over from a gamepad', () => {
+  const { input, ui, press, menu } = setup(); let n = 0; const m = ui.modal = menu([{ label: 'Load', real: true, pick: () => n++ }]); input.usingPad = true;
+  press(50, 15); ui.updateMenu(m, input); assert.equal(n, 0, 'waits for the click'); ui.gesture(true); assert.equal(n, 1);
+});
+test('file rows: a second chooser does not lose the file picked in the first', async () => {
+  const made = []; globalThis.document = { createElement: () => { const q = { files: [], click() {}, remove() {} }; made.push(q); return q; }, body: { append() {} } };
+  const { pickText } = await import('../game/src/files.js'), got = [], read = (t) => got.push(t); pickText(10, read); pickText(10, read);
+  made[0].files = [{ size: 2, text: async () => 'ok' }]; made[0].onchange(); made[1].files = [{ size: 11, text: async () => 'big' }]; made[1].onchange(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(got.sort(), [null, 'ok'].sort()); delete globalThis.document;
 });

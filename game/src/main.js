@@ -47,6 +47,7 @@ try {
   const fit = () => { const s = measure(); game.scale.setZoom(1 / s.dpr); game.scale.resize(s.w, s.h); scene.fit(s); };
   let timer = 0;
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(fit, 60); });
+  uiCanvas.addEventListener('click', () => ui.gesture(true)); addEventListener('keydown', () => ui.gesture(false));
   addEventListener('touchend', () => sound.wake());
   document.addEventListener('visibilitychange', () => { sound.pause(document.hidden); if (document.hidden) scene.onHide(); });
   addEventListener('pagehide', () => scene.save());

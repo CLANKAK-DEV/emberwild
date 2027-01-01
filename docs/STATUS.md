@@ -1,6 +1,13 @@
 # Emberwild: status on 2027-01-01
 
-Version 1.2 is complete and playable. Start it with `play.bat`.
+Version 1.3 is complete and playable. Start it with `play.bat`.
+
+## New in 1.3: save files
+- **Save files** in the title and pause menus: save the adventure to a file, or load one on another device.
+- Checked in a real browser: a save made with a mouse on a computer continues on a simulated phone. Five wrong files are
+  refused (a picture, an empty file, a huge file, a newer version, another island), and "No" changes nothing.
+- Code review: no way to lose progress was found. Three small problems were fixed, each with a test. 88 of 88 tests pass.
+- Not checked: a real phone, and Safari or Firefox.
 
 ## New in 1.2: touch controls
 - A floating stick, buttons for every action, finger-friendly menus, and a "turn your phone" message on small upright phones.
@@ -39,7 +46,7 @@ Version 1.2 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.2.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.3.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.

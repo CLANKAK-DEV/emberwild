@@ -203,3 +203,16 @@ export function parseSave(text, world) {
   }
   return s;
 }
+
+// --- Save files: the same save as text, so an adventure can move to another device. ----------------------------------
+export const FILE_MAX = 65536; // bytes; a real one is about 2,000
+export const writeFile = (s) => ({ name: `emberwild-level-${s.level}-day-${s.day}.json`, text: JSON.stringify(s) });
+/** Reads a file the player picked. Returns { state } or { error } with words to show. Never trust what is inside. */
+export function readFile(text, world) {
+  let raw = null;
+  if (typeof text === 'string' && text.length <= FILE_MAX) { text = text.replace(/^\uFEFF/, ''); try { raw = JSON.parse(text); } catch { /* not a save */ } }
+  if (!raw || !Number.isInteger(raw.v) || !Number.isFinite(raw.seed)) return { error: 'This is not an Emberwild save file, or it is damaged.' };
+  if (raw.v > SAVE_VERSION) return { error: 'This save comes from a newer version of the game. Reload the page, then try again.' };
+  const state = parseSave(text, world);
+  return state ? { state } : { error: 'This save belongs to another island, so it cannot be used here.' };
+}

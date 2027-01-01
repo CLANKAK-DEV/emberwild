@@ -5,7 +5,8 @@ import { boxFree } from '../rules/motion.js';
 import { hash2, rand2 } from '../rules/rng.js';
 import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
-import { BOSSES, CELLS, EMBERS, QUESTS, decodeExplored, die, encodeExplored, gainXp, heal, maxHp, maxPotions, newGame, parseSave, questCount, questEvent, questState, startQuest } from '../rules/state.js';
+import { pickText, saveText } from '../files.js';
+import { BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, decodeExplored, die, encodeExplored, gainXp, heal, maxHp, maxPotions, newGame, parseSave, questCount, questEvent, questState, readFile, startQuest, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
 import { Fx } from '../fx.js';
 import { Player } from '../player.js';
@@ -244,14 +245,14 @@ export class World extends Phaser.Scene {
     const ui = this.ui, s = this.saved, items = [];
     if (s) items.push({ label: 'Continue', right: `Level ${s.level}`, pick: () => this.begin(s) });
     items.push({ label: 'New Game', pick: () => (s ? ui.menu({ title: 'Start over?', clear: true, note: 'Your saved adventure will be replaced.', y: ui.h * 0.5, items: [{ label: 'No, go back', pick: () => this.titleMenu() }, { label: 'Yes, start a new game', pick: () => this.begin(newGame(this.world), true) }], back: () => this.titleMenu() }) : this.begin(newGame(this.world), true)) });
-    items.push({ label: 'Settings', pick: () => this.settingsMenu(() => this.titleMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.titleMenu()) }, { label: 'Credits', pick: () => ui.dialog(null, 'Credits', [CREDITS, 'Thank you for playing.'], () => this.titleMenu()) });
+    items.push({ label: 'Save files', pick: () => this.filesMenu(() => this.titleMenu()) }, { label: 'Settings', pick: () => this.settingsMenu(() => this.titleMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.titleMenu()) }, { label: 'Credits', pick: () => ui.dialog(null, 'Credits', [CREDITS, 'Thank you for playing.'], () => this.titleMenu()) });
     ui.menu({ title: 'An ember still burns', width: 170, clear: true, y: ui.h * 0.47, items });
   }
   begin(state, fresh = false) {
     if (this.trans) return; // still loading: keep the menu open
     this.ui.close();
     this.fadeThrough(() => {
-      this.clearField(); this.restoreAll(); this.state = state; this.explored = decodeExplored(state.explored); this.started = true; this.ending = false; this.calm = false; for (const c of this.world.camps) c.cool = 0; this.player.reset(); this.player.teleport(...this.standAt(state.x, state.y)); this.snap(); this.refresh(); this.zoneName = null; if (fresh) this.save();
+      this.clearField(); this.restoreAll(); this.state = state; this.explored = decodeExplored(state.explored); this.started = true; this.ending = false; this.calm = false; for (const c of this.world.camps) c.cool = 0; this.player.reset(); this.player.teleport(...this.standAt(state.x, state.y)); this.snap(); this.refresh(); this.zoneName = null; this.save();
     }, () => { if (fresh) this.ui.dialog('hero', 'The last ember', INTRO, () => { const say = (...q) => this.hintText(this.input.say(...q), 5); say('W A S D or arrows to move', 'Left stick to move', 'Slide your left thumb to move'); this.later(6, () => say('Space or click to swing your sword', 'A to swing your sword', 'Tap the sword to attack')); this.later(12, () => say('Shift to roll through danger', 'B to roll through danger', 'Tap the arrows to roll through danger')); this.later(18, () => say('E to talk and interact', 'Y to talk and interact', 'A speech button appears near people')); }); });
   }
   /** An older save may sit where scenery now stands, so step to the nearest open ground. */
@@ -270,12 +271,27 @@ export class World extends Phaser.Scene {
     const ui = this.ui, s = this.state, quests = Object.keys(QUESTS).filter((id) => ['active', 'ready'].includes(questState(s, id))); this.save();
     const mins = Math.floor(s.playtime / 60);
     ui.menu({ title: `Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${QUESTS[id].name} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : 'The game saves on its own, and at every campfire.', width: 210,
-      items: [{ label: 'Resume', pick: () => ui.close() }, { label: 'Map', pick: () => ui.map() }, { label: 'Settings', pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.pauseMenu()) }, { label: 'Save and quit to title', pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+      items: [{ label: 'Resume', pick: () => ui.close() }, { label: 'Map', pick: () => ui.map() }, { label: 'Save files', pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: 'Settings', pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: 'Controls', pick: () => this.controls(() => this.pauseMenu()) }, { label: 'Save and quit to title', pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
   }
   settingsMenu(back) {
     const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? 'On' : 'Off'), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
     ui.menu({ title: 'Settings', width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: 'Music', ...vol('music') }, { label: 'Sounds', ...vol('sfx') }, { label: 'Screen shake', ...sw('shake') }, { label: 'Hit flashes', ...sw('flash') },
       ...(document.fullscreenEnabled ? [{ label: 'Full screen', right: () => (document.fullscreenElement ? 'On' : 'Off'), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast('Full screen is not available')); } }] : []), { label: 'Back', pick: back }], back });
+  }
+  /** Moves an adventure between devices as a small file. What is loaded is checked like any save, and nothing is replaced without asking. */
+  filesMenu(back) {
+    const ui = this.ui, place = { width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47 }, mine = this.started ? this.state : this.saved;
+    const about = (s) => { const m = Math.floor(s.playtime / 60); return `level ${s.level}, day ${s.day}, ${Math.floor(m / 60)}h ${m % 60}m`; };
+    const write = () => { this.save(); const f = writeFile(mine); saveText(f.name, f.text); ui.toast('Look in your downloads'); };
+    const read = (text) => {
+      if (ui.modal !== menu) return;
+      const { state, error } = readFile(text, this.world), again = () => this.filesMenu(back);
+      if (error) { this.sound.play('cancel', { vol: 0.6 }); ui.menu({ ...place, title: 'This file does not work', note: error, items: [{ label: 'Back', pick: again }], back: again }); return; }
+      ui.menu({ ...place, title: 'Load this adventure?', note: `The file: ${about(state)}.   ${mine ? `It replaces yours: ${about(mine)}.` : 'You have no adventure here yet.'}`, items: [{ label: 'No, go back', pick: again }, { label: 'Yes, load it', pick: () => this.begin(state) }], back: again });
+    };
+    const load = () => { if (navigator.userActivation?.isActive === false) ui.toast('Use a key, the mouse or a finger here'); else pickText(FILE_MAX, read); };
+    ui.menu({ ...place, title: 'Save files', note: 'Keep a copy, or move your adventure to another device.', items: [{ label: 'Save to a file', real: true, off: !mine, pick: write }, { label: 'Load a file', real: true, pick: load }, { label: 'Back', pick: back }], back });
+    const menu = ui.modal;
   }
   controls(back) {
     const row = (label, right) => ({ label, right, pick: back });

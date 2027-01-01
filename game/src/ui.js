@@ -184,9 +184,18 @@ export class UI {
     if ((click && over === m.sel && over >= 0) || inp.take('accept', 'interact', 'attack')) {
       const q = it();
       if (q.off || q.dim) { this.sound.play('cancel', { vol: 0.6 }); if (q.dim) this.toast(q.dim); return; }
+      if (q.real && !inp.usingPad) { m.ready = m.sel; return; } // gesture() picks it
       this.sound.play('accept', { vol: 0.7 });
       if (q.pick) q.pick(m); else if (q.level && q.level() >= 1) q.setLevel(0); else if (q.adjust) q.adjust(1); // choosing past full goes round to silent
     } else if (inp.take('pause', 'back', 'roll') && m.back) { this.sound.play('cancel', { vol: 0.6 }); m.back(); }
+  }
+  /** Called inside the browser's own click or key event. Rows marked `real` open a file chooser, which browsers allow only there. */
+  gesture(click) {
+    const m = this.modal; if (m?.type !== 'menu' || !m.items.some((q) => q.real)) return;
+    if (!click) m.ready = -1; // a key must not finish an earlier press of the mouse or a finger
+    this.updateMenu(m, this.input); const i = m.ready, p = this.mouse(), r = m.rows?.[i]; m.ready = -1;
+    if (this.modal !== m || !(i >= 0) || (click && !(p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h))) return;
+    this.sound.play('accept', { vol: 0.7 }); m.items[i].pick(m);
   }
   updateMap(m, inp, game) {
     const s = game.state;

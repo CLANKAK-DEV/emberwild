@@ -117,3 +117,20 @@ test('save: a position that scenery now covers moves to open ground close by, ot
   }
   assert.ok(tried > 200, `${tried} positions tried`);
 });
+
+test('save files: an adventure written to a file comes back the same', () => {
+  const s = { ...fresh(), level: 6, coins: 345, day: 3, embers: ['forest'], fires: [0, 2] }, f = S.writeFile(s);
+  assert.equal(f.name, 'emberwild-level-6-day-3.json'); assert.ok(f.text.length < S.FILE_MAX);
+  assert.deepEqual(S.readFile(f.text, world).state, S.parseSave(JSON.stringify(s), world)); assert.equal(S.readFile(f.text, world).error, undefined);
+  assert.deepEqual(S.readFile('\uFEFF' + f.text + '\r\n', world).state.coins, 345, 'some programs add a mark at the start');
+});
+test('save files: a wrong file gives a clear reason and no adventure', () => {
+  const big = JSON.stringify({ ...fresh(), met: ['x'.repeat(S.FILE_MAX)] });
+  for (const bad of ['', 'hello', '{', 'null', '[]', '7', '"x"', '{}', '\u0000\u0001PNG', big, null, undefined]) { const r = S.readFile(bad, world); assert.equal(r.state, undefined); assert.match(r.error, /not an Emberwild save/); }
+  assert.match(S.readFile(JSON.stringify({ ...fresh(), v: S.SAVE_VERSION + 1 }), world).error, /newer version/);
+  assert.match(S.readFile(JSON.stringify({ ...fresh(), seed: world.seed + 1 }), world).error, /another island/);
+});
+test('save files: an edited file is corrected, and cannot touch anything else', () => {
+  const r = S.readFile(`{"v":1,"seed":${world.seed},"level":999,"coins":-5,"hp":1e99,"__proto__":{"hacked":1},"constructor":{"x":1},"bought":{"__proto__":{"hacked":1}},"evil":"<script>"}`, world).state;
+  assert.equal(r.level, S.MAX_LEVEL); assert.equal(r.coins, 0); assert.ok(r.hp <= S.maxHp(r)); assert.equal({}.hacked, undefined); assert.equal(r.hacked, undefined); assert.ok(!('evil' in r)); assert.deepEqual(Object.keys(r), Object.keys(fresh()));
+});

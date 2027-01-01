@@ -27,7 +27,7 @@ export class Input {
     target.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return this.fingerMove(e); this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.moved = true; });
     target.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return this.fingerDown(e);
-      this.first(); this.usingTouch = false; this.mouse.x = e.clientX; this.mouse.y = e.clientY;
+      this.first(); this.usingPad = this.usingTouch = false; this.mouse.x = e.clientX; this.mouse.y = e.clientY;
       if (e.button === 0) { this.mouse.down = this.mouse.clicked = true; this.queue.set('click', BUFFER); this.held.set('mouse', 'attack'); this.press('attack'); }
       if (e.button === 2) this.press('roll');
     });

@@ -72,6 +72,8 @@ Every way to play becomes the same named actions, such as `attack` or `roll`. Th
 - The game saves every 30 seconds outside boss fights, at campfires, after important events, and when the page is hidden.
 - Every value is checked when a save loads, so a damaged save should not crash the game.
 - A save belongs to one browser and one address. Clearing the site's data deletes it.
+- **Save files** in the menu writes the save to a small JSON file, or loads one from another device. A loaded file goes through the same checks, plus a size limit, and replaces nothing until the player agrees.
+- Browsers open a file chooser only inside a real click or key press. Menu rows marked `real` therefore wait for `gesture()` in `ui.js` instead of the next frame.
 
 ## The online version
 
@@ -102,12 +104,13 @@ Each code file has a hash in its name, so a new version gets a new name and brow
 
 `npm test` uses Node's own test runner. It covers the island, rules, movement, enemies, path finding, the font, saves, the server and the build. GitHub runs it after every push, on Windows and Linux.
 
-`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, and `screenshots.py` makes the README pictures:
+`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, `savefile.py` moves a save from a computer to that phone, and `screenshots.py` makes the README pictures:
 
 ```powershell
 pip install playwright
 playwright install chromium
 python tools/browser/phone.py
+python tools/browser/savefile.py
 python tools/browser/screenshots.py
 ```
 

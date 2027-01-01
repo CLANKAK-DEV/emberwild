@@ -75,6 +75,14 @@ The game reads keys by their position, so WASD also works on an AZERTY keyboard,
 4. Bring ore and coins to Bram the smith for a better sword. Tobias sells useful things.
 5. If you fall, you lose a tenth of your coins and wake at your last campfire. Your progress is kept.
 
+### Move your adventure to another device
+
+1. Open the menu and choose **Save files**, then **Save to a file**. The file goes to your downloads.
+2. Send the file to the other device, for example by email or a USB cable.
+3. Open the game there and choose **Save files**, then **Load a file**.
+
+The game shows what is in the file and asks before it replaces anything. Nothing is sent over the internet by the game.
+
 ## How it works
 
 The whole game runs in the player's browser. The website only sends the files. There is no backend, database or account.
@@ -115,13 +123,13 @@ game/                    The game
     content.js           Story and conversations
   assets/                Pictures, music, sounds and font
   vendor/                Phaser and its licence
-tests/                   79 automatic tests
+tests/                   88 automatic tests
 tools/
   build.mjs              Makes the online version in dist/
   preview.mjs            Shows dist/ on your computer
   get-esbuild.mjs        Downloads and checks the packer
   import_assets.py       Builds game/assets from the art pack
-  browser/               Real-browser checks: a simulated phone, and the README screenshots
+  browser/               Real-browser checks: a simulated phone, save files, and the README screenshots
 docs/                    Guides and pictures
 ```
 
@@ -130,7 +138,7 @@ docs/                    Guides and pictures
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the game at http://localhost:5177 |
-| `npm test` | Runs the 79 tests. The build test is skipped without Windows and esbuild. |
+| `npm test` | Runs the 88 tests. The build test is skipped without Windows and esbuild. |
 | `npm run get-esbuild` | Downloads esbuild for Windows and checks its hash |
 | `npm run build` | Makes the online version (Windows only) |
 | `npm run preview` | Shows the online version at http://localhost:5178 |
