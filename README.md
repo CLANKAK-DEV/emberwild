@@ -149,7 +149,8 @@ docs/                    Guides and pictures
 ## Security
 
 - **Local server:** it answers only your own computer, only reads, and Node limits it to the game's files.
-- **Page:** a strict Content Security Policy lets it run and contact only its own files. It sets no cookies.
+- **Page:** a strict Content Security Policy lets it run and contact only its own files, plus Cloudflare's visit counter on the online version. It sets no cookies.
+- **Visit counter:** the online version uses [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/) to count visits. It reports the page address, the site you came from, your country, browser, system and device type, and loading times. It does not see your save or how you play. The downloaded code, `npm start` and your own copy have no counter.
 - **Third-party code:** only Phaser runs in the game, and a test checks its hash.
 
 These are layers of protection, not a virtual machine. [More detail](docs/HOW-IT-WORKS.md#security).

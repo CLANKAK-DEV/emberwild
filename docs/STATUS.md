@@ -82,7 +82,8 @@ Version 1.7 is complete and playable. Start it with `play.bat`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.
-- Blocked: injected scripts, connections to other sites, being shown inside another site. No cookies.
+- Blocked: injected scripts, connections to other sites (except Cloudflare's visit counter), being shown inside another site.
+  No cookies.
 - Tested only in Chromium, on a computer and on simulated phones.
 
 ## Not checked

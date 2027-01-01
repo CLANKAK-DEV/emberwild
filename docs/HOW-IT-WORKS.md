@@ -110,8 +110,8 @@ Each code file has a hash in its name, so a new version gets a new name and brow
 
 | Danger | Protection |
 |---|---|
-| Injected code | The Content Security Policy runs only the site's own code files |
-| Data sent elsewhere | The page may connect only to its own address |
+| Injected code | The Content Security Policy runs only the site's own code files, and Cloudflare's visit counter online |
+| Data sent elsewhere | The page may connect only to its own address, and online to Cloudflare's visit counter |
 | The game shown inside a fake site | Framing is blocked |
 | Another website reaching the local server | It listens on 127.0.0.1 only and checks the Host header |
 | The local server reading private files | Node's permission model limits it to the game's files. `node serve.mjs` on its own does not use this limit. |

@@ -19,6 +19,11 @@ test('the online build is complete, holds nothing private and sends its security
     for (const bad of ['window.ember', 'sourceMappingURL', 'gametest', 'Swaps the plain ground', '// ---']) assert.ok(!code.includes(bad) && !read('js', painter).includes(bad), bad);
     assert.deepEqual(readdirSync(out).sort(), ['404.html', '_headers', 'assets', 'index.html', 'js', 'licenses.txt', 'style.css']);
     assert.ok(read('_headers').split('\n').every((l) => l.length < 2000));
+    // Online, the only outside addresses are the two of Cloudflare's visitor count, and it learns the site's name but no more.
+    const rules = Object.fromEntries(read('_headers').match(/Content-Security-Policy: (.*)/)[1].split('; ').map((r) => [r.split(' ')[0], r.split(' ').slice(1)]));
+    assert.deepEqual(rules['script-src'], ["'self'", 'https://static.cloudflareinsights.com/beacon.min.js', 'https://static.cloudflareinsights.com/beacon.min.js/']); assert.deepEqual(rules['connect-src'], ["'self'", 'https://cloudflareinsights.com/cdn-cgi/rum']);
+    for (const [k, v] of Object.entries(rules)) if (k !== 'script-src' && k !== 'connect-src') assert.ok(v.every((q) => !/[.*]|https?:/.test(q)), `${k} ${v}`);
+    assert.match(read('_headers'), /^  Referrer-Policy: strict-origin$/m);
     const srv = preview(out); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     try {
       const url = `http://127.0.0.1:${srv.address().port}`;
