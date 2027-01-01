@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/CLANKAK-DEV/emberwild/actions/workflows/tests.yml/badge.svg)](https://github.com/CLANKAK-DEV/emberwild/actions/workflows/tests.yml)
 
-A 2D pixel-art action RPG on one open island, playable in the browser. The Great Hearth has gone cold, and you carry its last ember. Explore, fight, light campfires, and win the four guardian flames.
+A 2D pixel-art action RPG on one open island, playable in the browser and [open source](LICENSE). The Great Hearth has gone cold, and you carry its last ember. Explore, fight, light campfires, and win the four guardian flames.
 
 ### [Play it now: emberwild-game.pages.dev](https://emberwild-game.pages.dev)
 
@@ -152,8 +152,21 @@ docs/                    Guides and pictures
 
 These are layers of protection, not a virtual machine. [More detail](docs/HOW-IT-WORKS.md#security).
 
+## Coming soon
+
+Emberwild is still growing. Ideas on the list:
+
+- Fight the guardians again after you beat them
+- More languages
+- Ideas from players
+
+## Help or share an idea
+
+- **Found a bug, or have an idea?** [Open an issue](https://github.com/CLANKAK-DEV/emberwild/issues). For a bug, say what you did, what happened, and which browser and device you use. Issues are public, so leave out private details.
+- **Want to change the code?** Fork the project, make your change, run `npm test`, then open a pull request. [How it works](docs/HOW-IT-WORKS.md) is a good place to start.
+
 ## Licence and credits
 
-The game's own code and text: Copyright 2026, all rights reserved. You may read the code here. Please ask before you reuse it.
+Emberwild is open source under the [MIT licence](LICENSE). You can use, change and share the code, as long as you keep the copyright notice.
 
 The art, music and sounds come from [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by Pixel-Boy and AAA (CC0). Phaser is under the MIT licence. See [CREDITS.md](CREDITS.md).

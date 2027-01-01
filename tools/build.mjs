@@ -26,7 +26,7 @@ if (existsSync(OUT)) {
 }
 mkdirSync(path.join(OUT, 'js'), { recursive: true });
 
-const NOTICE = '/*! Emberwild. Copyright 2026, all rights reserved. Third-party licences: licenses.txt */';
+const NOTICE = '/*! Emberwild. Copyright (c) 2026 CLANKAK-DEV. MIT licence. Third-party licences: licenses.txt */';
 function pack(entry, name, define = {}) {
   const tmp = path.join(OUT, 'js', `${name}.js`);
   execFileSync(ESBUILD, [entry, '--bundle', '--minify', '--format=esm', '--target=es2022', '--charset=utf8', '--legal-comments=none', '--log-level=warning',
@@ -42,7 +42,7 @@ writeFileSync(path.join(OUT, 'index.html'), once(readFileSync(at('game/index.htm
 cpSync(at('game/style.css'), path.join(OUT, 'style.css'));
 for (const f of ['atlas.png', 'atlas.json', 'font.png', 'icon.png', 'music', 'sfx']) cpSync(at('game/assets', f), path.join(OUT, 'assets', f), { recursive: true });
 writeFileSync(path.join(OUT, '404.html'), '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8"><title>Not found</title></head>\n<body><h1>Page not found</h1><p><a href="/">Play Emberwild</a></p></body>\n</html>\n');
-writeFileSync(path.join(OUT, 'licenses.txt'), `Emberwild\nThe game's own code and text: Copyright 2026, all rights reserved.\n\nArt, music and sounds: from "Ninja Adventure" by Pixel-Boy and AAA, CC0 1.0 (public domain).\nhttps://pixel-boy.itch.io/ninja-adventure-asset-pack\n\nGame engine: Phaser 4.3.0\n\n${readFileSync(at('game/vendor/LICENSE.md'), 'utf8')}`);
+writeFileSync(path.join(OUT, 'licenses.txt'), `Emberwild\nThe game's own code and text: Copyright (c) 2026 CLANKAK-DEV. MIT licence.\nSource and full licence: https://github.com/CLANKAK-DEV/emberwild\n\nArt, music and sounds: from "Ninja Adventure" by Pixel-Boy and AAA, CC0 1.0 (public domain).\nhttps://pixel-boy.itch.io/ninja-adventure-asset-pack\n\nGame engine: Phaser 4.3.0\n\n${readFileSync(at('game/vendor/LICENSE.md'), 'utf8')}`);
 
 // The same browser rules as serve.mjs, plus what only matters online.
 writeFileSync(path.join(OUT, '_headers'), `/*
