@@ -40,7 +40,7 @@ const main = pack('main.js', 'game', { 'import.meta.painter': `./${painter}`, ..
 const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`Expected once in index.html: ${a}`); return s.replace(a, b); };
 writeFileSync(path.join(OUT, 'index.html'), once(readFileSync(at('game/index.html'), 'utf8'), 'src/main.js', `js/${main}`));
 cpSync(at('game/style.css'), path.join(OUT, 'style.css'));
-for (const f of ['atlas.png', 'atlas.json', 'font.png', 'icon.png', 'music', 'sfx']) cpSync(at('game/assets', f), path.join(OUT, 'assets', f), { recursive: true });
+for (const f of ['atlas.png', 'atlas.json', 'font.png', 'icon.png', 'preview.png', 'music', 'sfx']) cpSync(at('game/assets', f), path.join(OUT, 'assets', f), { recursive: true });
 writeFileSync(path.join(OUT, '404.html'), '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8"><title>Not found</title></head>\n<body><h1>Page not found</h1><p><a href="/">Play Emberwild</a></p></body>\n</html>\n');
 writeFileSync(path.join(OUT, 'licenses.txt'), `Emberwild\nThe game's own code and text: Copyright (c) 2026 CLANKAK-DEV. MIT licence.\nSource and full licence: https://github.com/CLANKAK-DEV/emberwild\n\nArt, music and sounds: from "Ninja Adventure" by Pixel-Boy and AAA, CC0 1.0 (public domain).\nhttps://pixel-boy.itch.io/ninja-adventure-asset-pack\n\nGame engine: Phaser 4.3.0\n\n${readFileSync(at('game/vendor/LICENSE.md'), 'utf8')}`);
 
