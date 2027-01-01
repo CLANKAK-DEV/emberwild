@@ -25,9 +25,9 @@ Walk, 3-hit sword combo, dodge roll with invulnerability, potion. Guardian flame
 (forest), ember bolt (desert), spin attack on hold (snow), regeneration (swamp).
 
 ## Goals
-Smooth, crisp, complete and winnable; saves; keyboard (WASD, ZQSD and arrows) plus gamepad.
+Smooth, crisp, complete and winnable; saves; keyboard (WASD, ZQSD and arrows), gamepad and touch.
 ## Non-goals
-Multiplayer, crafting trees, touch controls, story branches.
+Multiplayer, crafting trees, story branches.
 
 ## Approaches considered
 | Option | Trade-off | Verdict |

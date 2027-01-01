@@ -1,6 +1,15 @@
-# Emberwild: status on 2026-12-27
+# Emberwild: status on 2027-01-01
 
-Version 1.1 is complete and playable. Start it with `play.bat`.
+Version 1.2 is complete and playable. Start it with `play.bat`.
+
+## New in 1.2: touch controls
+- A floating stick, buttons for every action, finger-friendly menus, and a "turn your phone" message on small upright phones.
+- Checked on simulated phones and a tablet (667x375, 844x390, 800x304, 1024x768): menus, volume, talking, shop, map, travel, a
+  boss, death, and two thumbs at once. iPhone sound rules were imitated.
+- On a computer, 11 screens were compared with version 1.1 and are identical, pixel by pixel.
+- Faster drawing: with the processor slowed down 6 times, 38 frames per second instead of 23.
+- Code review: six touch problems found, all fixed, each with a test. 79 of 79 tests pass.
+- Not measured: speed and sound on a real phone. Music files are Ogg, which older iPhones may not play.
 
 ## New in 1.1
 - **Text:** new hand-drawn font with clearer letters, wider line spacing, and dark plates behind text shown over the world.
@@ -11,7 +20,7 @@ Version 1.1 is complete and playable. Start it with `play.bat`.
   scenery stands now continues close by instead of at the last campfire; the ending can no longer be lost by quitting.
 - **Settings:** `<` and `>` can be clicked, and the volume has a bar to click or drag.
 
-## Checked
+## Checked for 1.1
 - **Tests:** 62 of 62 pass (world, rules, movement, enemies, path finding, ring of fire, font, saves, server).
 - **Journey, played by a script in a real browser:** intro, combat, three quests, shop, smith, campfires, travel, chests,
   death, save and reload, damaged saves, settings, ending, Ashlands gate, night shades, key mashing, all six biomes.
@@ -30,12 +39,12 @@ Version 1.1 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev, version 1.1.0. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.2.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.
 - Blocked: injected scripts, connections to other sites, being shown inside another site. No cookies.
-- Tested only in Chromium. There are no touch controls, so phones cannot play.
+- Tested only in Chromium, on a computer and on simulated phones.
 
 ## Not checked
 - Gamepad, sound by ear, and how hard the fights feel to a person.

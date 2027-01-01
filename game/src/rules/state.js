@@ -25,7 +25,7 @@ export const ENEMIES = {
 export const BOSSES = {
   forest: { name: 'Old Rootmaw', title: 'Guardian of the Whisperwood', hp: 260, dmg: 4, speed: 42, radius: 15, gift: 'Gale Step', giftText: 'You can now roll twice in a row.' },
   snow: { name: 'The Pale Howl', title: 'Guardian of Frostpeak', hp: 280, dmg: 4, speed: 52, radius: 15, gift: 'Whirling Ember', giftText: 'Hold attack, then release to spin.' },
-  desert: { name: 'Sunblade Ronin', title: 'Guardian of the Sunscar', hp: 250, dmg: 4, speed: 60, radius: 15, gift: 'Ember Bolt', giftText: 'Press F to throw fire.' },
+  desert: { name: 'Sunblade Ronin', title: 'Guardian of the Sunscar', hp: 250, dmg: 4, speed: 60, radius: 15, gift: 'Ember Bolt', giftText: 'You can now throw fire: F, X on a gamepad, or the flame button.' },
   swamp: { name: 'Grandmother Croak', title: 'Guardian of the Mirefen', hp: 270, dmg: 4, speed: 50, radius: 14, gift: 'Living Flame', giftText: 'You slowly heal while out of combat.' },
   ash: { name: 'The Hollow King', title: 'He who swallowed the Hearth', hp: 1450, dmg: 5, speed: 62, radius: 17, gift: '', giftText: '' },
 };

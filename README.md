@@ -6,7 +6,7 @@ A 2D pixel-art action RPG on one open island, playable in the browser. The Great
 
 ### [Play it now: emberwild-game.pages.dev](https://emberwild-game.pages.dev)
 
-It needs a computer with a keyboard. There are no touch controls yet, so phones can't play.
+Play with a keyboard and mouse, a gamepad, or touch. On a phone, hold it sideways.
 
 ![Title screen](docs/images/title.png)
 
@@ -15,6 +15,8 @@ It needs a computer with a keyboard. There are no touch controls yet, so phones 
 | ![The forest](docs/images/forest.png) | ![The snow](docs/images/snow.png) |
 | ![The swamp](docs/images/swamp.png) | ![A desert guardian](docs/images/boss.png) |
 | ![The village by day](docs/images/village.png) | ![The village at night](docs/images/night.png) |
+
+![Touch controls on a phone](docs/images/phone.png)
 
 ## What is in the game
 
@@ -62,6 +64,8 @@ The game reads keys by their position, so WASD also works on an AZERTY keyboard,
 | Talk, open, rest | E or Enter | Y |
 | Map | Tab or M | View |
 | Pause | Esc or P | Menu |
+
+**On a phone or tablet:** slide your left thumb to move. The buttons on the right are sword, roll and tonic. A speech button appears when you can talk, open or rest, and a flame button once you win the ember bolt. Hold the sword to spin after the snow guardian. Tap the small map to open the big one.
 
 ## How to play
 
@@ -111,13 +115,13 @@ game/                    The game
     content.js           Story and conversations
   assets/                Pictures, music, sounds and font
   vendor/                Phaser and its licence
-tests/                   62 automatic tests
+tests/                   79 automatic tests
 tools/
   build.mjs              Makes the online version in dist/
   preview.mjs            Shows dist/ on your computer
   get-esbuild.mjs        Downloads and checks the packer
   import_assets.py       Builds game/assets from the art pack
-  browser/               Real-browser helper and README screenshots
+  browser/               Real-browser checks: a simulated phone, and the README screenshots
 docs/                    Guides and pictures
 ```
 
@@ -126,7 +130,7 @@ docs/                    Guides and pictures
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the game at http://localhost:5177 |
-| `npm test` | Runs the 62 tests. The build test is skipped without Windows and esbuild. |
+| `npm test` | Runs the 79 tests. The build test is skipped without Windows and esbuild. |
 | `npm run get-esbuild` | Downloads esbuild for Windows and checks its hash |
 | `npm run build` | Makes the online version (Windows only) |
 | `npm run preview` | Shows the online version at http://localhost:5178 |

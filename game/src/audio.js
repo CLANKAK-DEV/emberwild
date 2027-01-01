@@ -35,16 +35,21 @@ export class Sound {
     const el = new Audio(`assets/music/${name}.ogg`);
     el.loop = true; el.volume = 0;
     this.track = { name, el, v: 0 };
-    el.play().catch(() => {}); // blocked until the first gesture; the next call retries
+    el.volume = 0.5; // iPhones ignore this, so there the music goes through the sound mixer instead
+    if (el.volume !== 0.5) { const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(el).connect(g).connect(this.ctx.destination); this.track.gain = g.gain; this.track.out = g; }
+    el.volume = 0; el.play().catch(() => {}); // a phone may refuse outside a touch; wake() tries again
   }
 
+  /** Phones stop sound after a call or in the background, and start new music only during a touch. */
+  wake() { if (!this.ctx) return; if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); if (this.track?.el.paused && !document.hidden) this.track.el.play().catch(() => {}); }
   update(dt) {
+    const loud = (f, v) => { if (f.gain) f.gain.value = v; else f.el.volume = v; };
     const max = this.set.music ** 1.5 * 0.7; // curved, so every step of the setting can be heard
-    if (this.track) { this.track.v = Math.min(1, this.track.v + dt / 1.6); this.track.el.volume = this.track.v * max; }
+    if (this.track) { this.track.v = Math.min(1, this.track.v + dt / 1.6); loud(this.track, this.track.v * max); }
     this.fades = this.fades.filter((f) => {
       f.v -= dt / 1.2;
-      if (f.v > 0) { f.el.volume = f.v * max; return true; }
-      f.el.pause(); f.el.removeAttribute('src'); return false;
+      if (f.v > 0) { loud(f, f.v * max); return true; }
+      f.el.pause(); f.out?.disconnect(); f.el.removeAttribute('src'); return false;
     });
   }
   pause(on) { for (const f of this.fades) if (on) f.el.pause(); else f.el.play().catch(() => {}); if (!this.track) return; if (on) this.track.el.pause(); else this.track.el.play().catch(() => {}); }

@@ -33,10 +33,11 @@ try {
     image('assets/atlas.png'), fetch('assets/atlas.json').then((r) => { if (!r.ok) throw new Error('Missing file: atlas.json'); return r.json(); }), image('assets/font.png'),
   ]);
   const settings = loadSettings(), input = new Input(uiCanvas), sound = new Sound(settings), size = measure();
+  const upright = matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)'); // style.css asks to turn the phone
   const ui = new UI(uiCanvas, atlas, data.frames, font, input, sound);
   const world = generate();
   input.onFirst = () => sound.start().catch((e) => console.warn('Sound is off:', e));
-  const scene = new World({ world, atlas, atlasData: data, input, sound, ui, settings, size, onReady: () => { boot.hidden = true; }, onFail: fail });
+  const scene = new World({ world, atlas, atlasData: data, input, sound, ui, settings, size, upright, onReady: () => { boot.hidden = true; }, onFail: fail });
   const game = new Phaser.Game({
     type: Phaser.WEBGL, parent: 'game', width: size.w, height: size.h, backgroundColor: '#141b1b', scene,
     antialias: false, antialiasGL: false, pixelArt: false, roundPixels: false, banner: false, audio: { noAudio: true },
@@ -46,6 +47,7 @@ try {
   const fit = () => { const s = measure(); game.scale.setZoom(1 / s.dpr); game.scale.resize(s.w, s.h); scene.fit(s); };
   let timer = 0;
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(fit, 60); });
+  addEventListener('touchend', () => sound.wake());
   document.addEventListener('visibilitychange', () => { sound.pause(document.hidden); if (document.hidden) scene.onHide(); });
   addEventListener('pagehide', () => scene.save());
   // The online build (tools/build.mjs) sets import.meta.release, which removes this line.

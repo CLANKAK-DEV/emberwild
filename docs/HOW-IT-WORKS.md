@@ -19,6 +19,7 @@ Rules and drawing are kept apart.
 | `terrain.js`, `ground.worker.js` | Paint the ground |
 | `ui.js`, `font.js` | Menus, map and letters |
 | `sky.js`, `fx.js`, `audio.js` | Day and night, effects, sound |
+| `input.js`, `touch.js` | Turn keys, mouse, gamepad and fingers into actions |
 | `content.js` | Story and conversations |
 
 ## Start-up
@@ -39,6 +40,12 @@ flowchart LR
 - **Speed uses time, not frames.** Movement is `speed * time since the last frame`, so the game runs equally fast on a 60 Hz and a 144 Hz screen. One step is never longer than 0.05 seconds.
 - **Movement uses small steps** of at most 6 pixels, so nothing passes through a wall.
 - **Slow jobs are spread out.** Enemy camps, map discovery and regrowth are checked every 0.4 seconds, not in every frame.
+
+## Controls
+
+Every way to play becomes the same named actions, such as `attack` or `roll`. The rest of the game never knows which one you use.
+
+`touch.js` decides where the stick and buttons sit and what each finger is doing. It has no drawing and no browser code, so tests can run it. Button sizes are set for fingers, not for the screen: they stay about the same size on every phone. Menus have taller rows on touch, and a purchase takes two taps: the first shows the note, the second buys.
 
 ## The island
 
@@ -95,11 +102,12 @@ Each code file has a hash in its name, so a new version gets a new name and brow
 
 `npm test` uses Node's own test runner. It covers the island, rules, movement, enemies, path finding, the font, saves, the server and the build. GitHub runs it after every push, on Windows and Linux.
 
-`tools/browser/` drives the real game in Chromium. `screenshots.py` makes the README pictures:
+`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, and `screenshots.py` makes the README pictures:
 
 ```powershell
 pip install playwright
 playwright install chromium
+python tools/browser/phone.py
 python tools/browser/screenshots.py
 ```
 

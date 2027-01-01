@@ -36,7 +36,7 @@ export const TALK = {
       'But four guardians still hold old flames. Win all four and the gate will know you.',
       'Go west, north, east or south, in any order you like. I have marked the shrines on your map.',
       'Light every campfire you find. Fire remembers fire: you can rest there, and step from one to another.',
-    ], () => { s.met.push('elder'); G.ui.toast('Shrines marked on the map (Tab)', 'p/fire/3'); G.hintText('Tab opens the map'); G.save(); });
+    ], () => { s.met.push('elder'); G.ui.toast('Shrines marked on the map', 'p/fire/3'); G.hintText(G.input.say('Tab opens the map', 'View opens the map', 'Tap the small map to open it')); G.save(); });
     if (s.won) return say('Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.');
     if (s.king) return say('You carry the whole Hearth inside you! Quickly, touch the Great Hearth and give it back.');
     if (s.embers.length === 4) return say(['All four flames. I never thought I would live to see it.', 'The gate in the Ashlands is open. The road runs north, then east. Bring tonics, and a good blade.']);

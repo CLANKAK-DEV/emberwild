@@ -41,6 +41,8 @@ export class World extends Phaser.Scene {
     const land = new Uint8Array(CELLS * CELLS); for (let i = 0; i < W * H; i++) if (w.reach[i]) land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1;
     this.landCells = land.reduce((a, b) => a + b, 0);
     this.state = newGame(w); this.explored = decodeExplored(''); this.saved = this.readSave();
+    // Phaser sorts with its own merge sort. The browser's sort is stable too, and far quicker on a list that is almost in order.
+    const list = this.children; list.depthSort = () => { if (!list.sortChildrenFlag) return; list.list.sort((a, b) => a._depth - b._depth); list.sortChildrenFlag = false; };
     this.camera = this.cameras.main.setOrigin(0, 0);
     this.fx = new Fx(this); this.player = new Player(this); this.sky = new Sky(this); this.critters = new Critters(this); this.fixtures(); this.fit(this.size);
 
@@ -250,7 +252,7 @@ export class World extends Phaser.Scene {
     this.ui.close();
     this.fadeThrough(() => {
       this.clearField(); this.restoreAll(); this.state = state; this.explored = decodeExplored(state.explored); this.started = true; this.ending = false; this.calm = false; for (const c of this.world.camps) c.cool = 0; this.player.reset(); this.player.teleport(...this.standAt(state.x, state.y)); this.snap(); this.refresh(); this.zoneName = null; if (fresh) this.save();
-    }, () => { if (fresh) this.ui.dialog('hero', 'The last ember', INTRO, () => { this.hintText(this.input.usingPad ? 'Left stick to move' : 'W A S D or arrows to move', 5); this.later(6, () => this.hintText('Space or click to swing your sword', 5)); this.later(12, () => this.hintText('Shift to roll through danger', 5)); this.later(18, () => this.hintText('E to talk and interact', 5)); }); });
+    }, () => { if (fresh) this.ui.dialog('hero', 'The last ember', INTRO, () => { const say = (...q) => this.hintText(this.input.say(...q), 5); say('W A S D or arrows to move', 'Left stick to move', 'Slide your left thumb to move'); this.later(6, () => say('Space or click to swing your sword', 'A to swing your sword', 'Tap the sword to attack')); this.later(12, () => say('Shift to roll through danger', 'B to roll through danger', 'Tap the arrows to roll through danger')); this.later(18, () => say('E to talk and interact', 'Y to talk and interact', 'A speech button appears near people')); }); });
   }
   /** An older save may sit where scenery now stands, so step to the nearest open ground. */
   standAt(x, y) {
@@ -273,11 +275,12 @@ export class World extends Phaser.Scene {
   settingsMenu(back) {
     const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? 'On' : 'Off'), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
     ui.menu({ title: 'Settings', width: 236, clear: !this.started, y: this.started ? undefined : ui.h * 0.47, items: [{ label: 'Music', ...vol('music') }, { label: 'Sounds', ...vol('sfx') }, { label: 'Screen shake', ...sw('shake') }, { label: 'Hit flashes', ...sw('flash') },
-      { label: 'Full screen', right: () => (document.fullscreenElement ? 'On' : 'Off'), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast('Full screen is not available')); } }, { label: 'Back', pick: back }], back });
+      ...(document.fullscreenEnabled ? [{ label: 'Full screen', right: () => (document.fullscreenElement ? 'On' : 'Off'), adjust: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ui.toast('Full screen is not available')); } }] : []), { label: 'Back', pick: back }], back });
   }
   controls(back) {
     const row = (label, right) => ({ label, right, pick: back });
-    this.ui.menu({ title: 'Controls', width: 260, clear: !this.started, y: this.started ? undefined : this.ui.h * 0.4, items: [row('Move', 'WASD / arrows / stick'), row('Sword', 'Space / click / A'), row('Roll', 'Shift / right click / B'), row('Talk, open, rest', 'E / Y'), row('Tonic', 'R / LB'), row('Fire bolt (desert gift)', 'F / X'), row('Map', 'Tab / View'), row('Pause', 'Esc / Menu')], back });
+    const touch = [row('Move', 'Left thumb'), row('Sword', 'Sword button'), row('Roll', 'Arrows button'), row('Talk, open, rest', 'Speech button'), row('Tonic', 'Bottle button'), row('Fire bolt (desert gift)', 'Flame button'), row('Map', 'Tap the small map')];
+    this.ui.menu({ title: 'Controls', width: 260, clear: !this.started, y: this.started ? undefined : this.ui.h * 0.4, items: this.input.usingTouch ? touch : [row('Move', 'WASD / arrows / stick'), row('Sword', 'Space / click / A'), row('Roll', 'Shift / right click / B'), row('Talk, open, rest', 'E / Y'), row('Tonic', 'R / LB'), row('Fire bolt (desert gift)', 'F / X'), row('Map', 'Tab / View'), row('Pause', 'Esc / Menu')], back });
   }
   hintText(text, t = 3) { this.hint = { text, t }; }
   objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${QUESTS[q].name} ${questState(s, q) === 'ready' ? '- return!' : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
@@ -421,9 +424,9 @@ export class World extends Phaser.Scene {
 
   update(_, delta) {
     const dt = Math.min(0.05, delta / 1000), ui = this.ui, P = this.player; this.time0 += dt; this.input.poll(dt);
-    if (this.hint && ((this.hint.t -= dt) <= 0 || this.boss?.awake)) this.hint = null;
+    if (this.hint && !this.upright?.matches && ((this.hint.t -= dt) <= 0 || this.boss?.awake)) this.hint = null;
     const waiting = this.trans; ui.update(dt, this);
-    if (this.stop > 0) this.stop -= dt; else if (this.started && !ui.modal && !waiting) this.simulate(dt);
+    if (this.stop > 0) this.stop -= dt; else if (this.started && !ui.modal && !waiting && !this.upright?.matches) this.simulate(dt); // waits while the phone is upright
     if (waiting) {
       if (!waiting.ready && ui.fade >= 1) { waiting.fn(); waiting.ready = true; this.loading = true; this.populateNow = true; }
       else if (waiting.ready && this.stream() === 0) { this.trans = null; this.loading = false; ui.fadeTo = 0; P.frozen = false; this.input.clear(); if (this.onReady) { this.onReady(); this.onReady = null; } waiting.done?.(); }

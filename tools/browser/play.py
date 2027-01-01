@@ -33,11 +33,11 @@ def booted(page):
 
 
 @contextlib.contextmanager
-def browser_page(width=1366, height=768):
-    """Yields a page and the list of errors it reports."""
+def browser_page(width=1366, height=768, **options):
+    """Yields a page and the list of errors it reports. Options go to Playwright, such as has_touch=True."""
     with sync_playwright() as p:
         browser = p.chromium.launch(args=GPU)
-        page = browser.new_page(viewport={'width': width, 'height': height})
+        page = browser.new_page(viewport={'width': width, 'height': height}, **options)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
