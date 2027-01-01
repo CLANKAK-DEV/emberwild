@@ -10,7 +10,7 @@ function setup() {
   for (const k of Object.keys(on)) delete on[k];
   const own = {}, input = new Input({ addEventListener: (n, f) => { own[n] = f; } }), e = (id, x, y) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y });
   const ui = Object.assign(Object.create(UI.prototype), { input, k: 1, w: 600, h: 270, sound: { play() {} }, toast() {} });
-  return { input, ui, press: (x, y) => own.pointerdown({ pointerType: 'mouse', button: 0, clientX: x, clientY: y }), down: (id, x, y) => own.pointerdown(e(id, x, y)), move: (id, x, y) => own.pointermove(e(id, x, y)), up: (id, x, y) => on.pointerup.forEach((f) => f(e(id, x, y))),
+  return { input, ui, wheel: (deltaY, more) => own.wheel?.({ deltaY, deltaMode: 0, ...more }), press: (x, y) => own.pointerdown({ pointerType: 'mouse', button: 0, clientX: x, clientY: y }), down: (id, x, y) => own.pointerdown(e(id, x, y)), move: (id, x, y) => own.pointermove(e(id, x, y)), up: (id, x, y) => on.pointerup.forEach((f) => f(e(id, x, y))),
     // A menu as drawMenu leaves it: rows 30 high from y = 0, volume bars from x = 100 to 200, five rows in view.
     menu: (items) => { const m = { type: 'menu', items, sel: 0, scroll: 0, show: 5 }; m.draw = () => { m.rows = items.map((it, i) => (i < m.scroll || i >= m.scroll + 5 ? { x: -99, y: -99, w: 0, h: 0 } : { x: 0, y: (i - m.scroll) * 30, w: 300, h: 30, ...(it.level && { less: { x: 80, w: 20 }, more: { x: 200, w: 20 }, bar: { x: 100, w: 100 } }) })); }; m.draw(); return m; } };
 }
@@ -83,4 +83,10 @@ test('file rows: a second chooser does not lose the file picked in the first', a
   const made = []; globalThis.document = { createElement: () => { const q = { files: [], click() {}, remove() {} }; made.push(q); return q; }, body: { append() {} } };
   const { pickText } = await import('../game/src/files.js'), got = [], read = (t) => got.push(t); pickText(10, read); pickText(10, read);
   made[0].files = [{ size: 2, text: async () => 'ok' }]; made[0].onchange(); made[1].files = [{ size: 11, text: async () => 'big' }]; made[1].onchange(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(got.sort(), [null, 'ok'].sort()); delete globalThis.document;
+});
+test('mouse menus: the wheel scrolls a long list to its end and back', () => {
+  const { input, ui, wheel, menu } = setup(), m = menu(Array.from({ length: 9 }, (_, i) => ({ label: `row ${i}` }))); input.usingTouch = false; m.draw();
+  const turn = (...a) => { wheel(...a); ui.updateMenu(m, input); m.draw(); }, h = ui.rowH();
+  turn(h * 2); assert.equal(m.scroll, 2); assert.ok(m.sel >= 2, 'the chosen row stays in view'); turn(h * 50); assert.equal(m.scroll, 4); input.clear(); turn(-h * 50); assert.equal(m.scroll, 0);
+  input.clear(); turn(1, { deltaMode: 1 }); assert.equal(m.scroll, 1, 'Firefox counts lines'); input.clear(); turn(h * 3, { ctrlKey: true }); assert.equal(m.scroll, 1, 'Ctrl and the wheel zoom the page');
 });

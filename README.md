@@ -22,6 +22,7 @@ Play with a keyboard and mouse, a gamepad, or touch. On a phone, hold it sideway
 
 - One island of 256 x 256 tiles with no loading screens between regions: meadow, forest, snow, desert, swamp and ashlands
 - 13 kinds of enemies, four guardians you can fight in any order, and a final boss
+- 15 achievements, saved with your adventure
 - A three-hit sword combo, a dodge roll, and a new ability from each guardian
 - A village with a smith, a shop and side tasks, 18 campfires and 44 chests
 - Day and night, weather, animals, music and sound
@@ -123,13 +124,13 @@ game/                    The game
     content.js           Story and conversations
   assets/                Pictures, music, sounds and font
   vendor/                Phaser and its licence
-tests/                   96 automatic tests
+tests/                   103 automatic tests
 tools/
   build.mjs              Makes the online version in dist/
   preview.mjs            Shows dist/ on your computer
   get-esbuild.mjs        Downloads and checks the packer
   import_assets.py       Builds game/assets from the art pack
-  browser/               Real-browser checks: a simulated phone, save files, French, and the README screenshots
+  browser/               Real-browser checks: a simulated phone, save files, French, achievements, and the README screenshots
 docs/                    Guides and pictures
 ```
 
@@ -138,7 +139,7 @@ docs/                    Guides and pictures
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the game at http://localhost:5177 |
-| `npm test` | Runs the 96 tests. The build test is skipped without Windows and esbuild. |
+| `npm test` | Runs the 103 tests. The build test is skipped without Windows and esbuild. |
 | `npm run get-esbuild` | Downloads esbuild for Windows and checks its hash |
 | `npm run build` | Makes the online version (Windows only) |
 | `npm run preview` | Shows the online version at http://localhost:5178 |

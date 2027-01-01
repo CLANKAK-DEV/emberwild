@@ -162,7 +162,7 @@ export class UI {
     if (inp.mouse.moved && over >= 0 && !m.items[over].off && over !== m.sel) { m.sel = over; this.sound.play('move', { vol: 0.4 }); }
     inp.mouse.moved = false;
     // A finger has no hover and slips easily: a row with a price and a note is chosen only by a second tap on it.
-    if (inp.usingTouch && over >= 0 && over !== m.armed && !m.items[over].off && m.items[over].note && m.items[over].right !== undefined && inp.take('click')) { m.sel = m.armed = over; this.sound.play('move', { vol: 0.5 }); return; }
+    if (inp.usingTouch && over >= 0 && over !== m.armed && !m.items[over].off && m.items[over].note && !m.items[over].info && m.items[over].right !== undefined && inp.take('click')) { m.sel = m.armed = over; this.sound.play('move', { vol: 0.5 }); return; }
     const from = inp.take('grab') && { x: inp.grab.x / this.k, y: inp.grab.y / this.k }, held = from ? m.rows?.findIndex((q) => q.bar && from.y >= q.y && from.y < q.y + q.h && from.x >= q.bar.x && from.x < q.bar.x + q.bar.w) ?? -1 : -1;
     if (held >= 0) m.sel = held;
     if (inp.scroll) {
@@ -185,7 +185,7 @@ export class UI {
     }
     if (click && over >= 0 && it().adjust) return;
     if ((click && over === m.sel && over >= 0) || inp.take('accept', 'interact', 'attack')) {
-      const q = it();
+      const q = it(); if (q.info) return; // only to read
       if (q.off || q.dim) { this.sound.play('cancel', { vol: 0.6 }); if (q.dim) this.toast(q.dim); return; }
       if (q.real && !inp.usingPad) { m.ready = m.sel; return; } // gesture() picks it
       this.sound.play('accept', { vol: 0.7 });
@@ -424,7 +424,7 @@ export class UI {
     // The panel widens for long rows, and grows to hold the longest note, so nothing is cut or jumps while browsing.
     const rowW = (it) => { const v = val(it); return this.width(it.label) + (it.icon ? 15 : 0) + (v === undefined ? 0 : (it.level ? 120 : this.width(v) + (it.adjust ? 34 : 0)) + 10) + 32; };
     const w = Math.min(this.w - 16, Math.max(m.width || 200, this.width(m.title) + 32, ...m.items.map(rowW)));
-    const noteOf = (it) => (it.note === undefined ? m.note : it.note + (this.input.usingTouch && it.right !== undefined && !it.dim && !it.off ? (m.items[m.armed] === it ? tr(' Tap again to choose.') : tr(' Tap twice to choose.')) : ''));
+    const noteOf = (it) => (it.note === undefined ? m.note : it.note + (this.input.usingTouch && it.right !== undefined && !it.info && !it.dim && !it.off ? (m.items[m.armed] === it ? tr(' Tap again to choose.') : tr(' Tap twice to choose.')) : ''));
     const noteLines = (text) => String(text).split('   ').flatMap((part) => this.wrap(part, w - 28)), tall = m.note ? Math.max(2, ...m.items.map((it) => noteLines(noteOf(it)).length)) : 0, noteH = tall ? tall * 12 + 6 : 0;
     const top = game.started ? 4 : this.titleLayout().bottom + 4, show = Math.min(n, Math.max(3, Math.floor((this.h - top - 4 - 34 - noteH) / rowH)));
     m.scroll = clamp(m.scroll, m.sel - show + 1, m.sel); m.scroll = clamp(m.scroll, 0, Math.max(0, n - show));
@@ -437,7 +437,7 @@ export class UI {
       const r = { x: x + 8, y: y + 25 + (i - m.scroll) * rowH, w: w - 16, h: rowH };
       if (i < m.scroll || i >= m.scroll + show) return { x: -99, y: -99, w: 0, h: 0 };
       if (i === m.sel) { this.rect(r.x, r.y, r.w, rowH - 1, ORANGE); this.rect(r.x, r.y, 2, rowH - 1, RUST); }
-      const off = it.off || it.dim, c = off ? (i === m.sel ? BROWN : DIM) : TEXT; let tx = r.x + 8;
+      const off = it.off || it.dim || it.soft, c = off ? (i === m.sel ? BROWN : DIM) : TEXT; let tx = r.x + 8;
       if (it.icon) { const f = this.frames[it.icon]; this.sprite(it.icon, tx + 5 - f.sourceSize.w / 2, r.y + pad + 7 - f.sourceSize.h / 2); tx += 15; }
       this.text(it.label, tx, r.y + pad + 3, c);
       const v = val(it); if (v !== undefined && !it.adjust) this.text(v, r.x + r.w - 7, r.y + pad + 3, off ? c : BROWN, { align: 'right' });
@@ -476,9 +476,7 @@ export class UI {
     if (m.travel && m.list) { const f = m.list[clamp(m.sel, 0, m.list.length - 1)], [a, b] = at(f); g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(a - 7.5, b - 11.5, 15, 16); g.strokeRect(a - 5.5, b - 9.5, 11, 12); g.strokeStyle = GOLD; g.strokeRect(a - 6.5, b - 10.5, 13, 14); label = tr`Travel to: ${tr(f.name)}`; }
     const lw = this.width(label) + 16; this.rect(this.w / 2 - lw / 2, y - 5, lw, 13, INK); this.rect(this.w / 2 - lw / 2 + 1, y - 4, lw - 2, 11, BROWN); this.text(label, this.w / 2, y - 2, GOLD, { align: 'center' });
     // Only explored cells that hold land count, so open sea never inflates the figure.
-    if (!this.land) { this.land = new Uint8Array(CELLS * CELLS); game.world.reach.forEach((r, i) => { if (r) this.land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1; }); }
-    const found = Math.round((ex.reduce((q, v, i) => q + (v & this.land[i]), 0) / game.landCells) * 100);
-    const foot = m.travel ? this.input.say(tr('Arrows: choose   E: travel   Esc: back'), tr('D-pad: choose   Y: travel   B: back'), tr('Tap a fire, then tap it again to travel')) : tr`Explored ${Math.min(100, found)}%    Chests ${s.chests.length}/${game.world.chests.length}    ${this.input.say(tr('Tab: close'), tr('B: close'), tr('Tap: close'))}`, fw = this.width(foot) + 14;
+    const foot = m.travel ? this.input.say(tr('Arrows: choose   E: travel   Esc: back'), tr('D-pad: choose   Y: travel   B: back'), tr('Tap a fire, then tap it again to travel')) : tr`Explored ${game.found()}%    Chests ${s.chests.length}/${game.world.chests.length}    ${this.input.say(tr('Tab: close'), tr('B: close'), tr('Tap: close'))}`, fw = this.width(foot) + 14;
     this.plate(Math.round((this.w - fw) / 2), y + size + 15, fw, 13); this.text(foot, this.w / 2, y + size + 17, CREAM, { align: 'center', shadow: INK }); this.cross(m, x + pw, y);
   }
 }

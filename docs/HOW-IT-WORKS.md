@@ -48,6 +48,12 @@ Every way to play becomes the same named actions, such as `attack` or `roll`. Th
 
 `touch.js` decides where the stick and buttons sit and what each finger is doing. It has no drawing and no browser code, so tests can run it. Button sizes are set for fingers, not for the screen: they stay about the same size on every phone. Menus have taller rows on touch, and a purchase takes two taps: the first shows the note, the second buys.
 
+## Achievements
+
+The 15 goals are one list, `GOALS` in `rules/state.js`. Each has a name, a text, an icon and a small function that reads the progress from the save. Nothing else counts progress, so an older save earns what it already did.
+
+`award()` in `scenes/world.js` checks the list a few times a second and announces new ones, but never during a guardian fight. To add a goal, add one line to `GOALS`, its French in `fr.js`, and its case in `tests/goals.test.mjs`.
+
 ## Languages
 
 English text stays in the code, inside `tr('...')`. When the game runs in French, `tr` looks the English text up in `fr.js` and shows the French. To change a French sentence, edit its line in `fr.js`.
@@ -113,7 +119,7 @@ Each code file has a hash in its name, so a new version gets a new name and brow
 
 `npm test` uses Node's own test runner. It covers the island, rules, movement, enemies, path finding, the font, saves, the server and the build. GitHub runs it after every push, on Windows and Linux.
 
-`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, `savefile.py` moves a save from a computer to that phone, `language.py` opens every screen in French, and `screenshots.py` makes the README pictures:
+`tools/browser/` drives the real game in Chromium. `phone.py` plays by touch on a simulated phone, `savefile.py` moves a save from a computer to that phone, `language.py` opens every screen in French, `goals.py` earns achievements, and `screenshots.py` makes the README pictures:
 
 ```powershell
 pip install playwright
@@ -121,6 +127,7 @@ playwright install chromium
 python tools/browser/phone.py
 python tools/browser/savefile.py
 python tools/browser/language.py
+python tools/browser/goals.py
 python tools/browser/screenshots.py
 ```
 

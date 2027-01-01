@@ -12,7 +12,7 @@ OUT = ROOT / 'tools' / 'v'
 OUT.mkdir(parents=True, exist_ok=True)
 MOST = "s.embers=['forest','snow','desert','swamp'];"
 SCREENS = {
-    'title': 'G.titleMenu()', 'settings': 'G.settingsMenu(()=>{})', 'controls': 'G.controls(()=>{})', 'files': 'G.filesMenu(()=>{})', 'pause': "s.quests={horns:{n:2,done:false},petals:{n:0,done:false},cat:{n:0,done:false}};G.pauseMenu()",
+    'title': 'G.titleMenu()', 'settings': 'G.settingsMenu(()=>{})', 'controls': 'G.controls(()=>{})', 'files': 'G.filesMenu(()=>{})', 'goals': 'G.goalsMenu(()=>{})', 'pause': "s.quests={horns:{n:2,done:false},petals:{n:0,done:false},cat:{n:0,done:false}};G.pauseMenu()",
     'map': 'u.map()', 'travel': 'u.map({travel:true,sel:1})', 'rest': 'G.rest(G.world.fires[0])', 'rest, one fire': 's.fires=[0];G.rest(G.world.fires[1])',
     'elder first': 'T.elder(G)', 'elder start': "s.met=['elder'];T.elder(G)", 'elder middle': "s.met=['elder'];s.embers=['snow'];T.elder(G)", 'elder four': f"s.met=['elder'];{MOST}T.elder(G)", 'elder king': "s.met=['elder'];s.king=true;T.elder(G)", 'elder won': "s.met=['elder'];s.won=true;T.elder(G)",
     'smith first': 'T.smith(G)', 'forge': "s.met=['smith'];T.smith(G)", 'forge rich': "s.met=['smith'];s.ore=99;s.coins=999;s.sword=2;T.smith(G)", 'forge last': "s.met=['smith'];s.sword=3;T.smith(G)", 'merchant first': 'T.merchant(G)', 'shop': "s.met=['merchant'];T.merchant(G)", 'shop rich': "s.met=['merchant'];s.coins=9999;s.potions=3;s.bought={chart:1};T.merchant(G)",
@@ -20,7 +20,7 @@ SCREENS = {
     'captain new': 'T.captain(G)', 'herbalist new': 'T.herbalist(G)', 'child new': 'T.child(G)', 'cat': "s.quests={cat:{n:1,done:true}};G.petCat()", 'cat found': "G.petCat()",
 }
 EVENTS = {
-    'level': 'G.levelUp()', 'gift': "G.boss=null;G.bossDown('desert',G.player)", 'king': "G.boss=null;G.bossDown('ash',G.player)", 'fire': 'G.kindle({id:3,x:G.player.x,y:G.player.y},G.world.fires[3])', 'chest': 'G.openChest(G.world.chests[0])', 'heart': 'G.openChest(G.world.chests[3])',
+    'level': 'G.levelUp()', 'goal': "s.embers=['snow'];s.clean=true;G.award()", 'goals': 'Object.assign(s,{level:12,sword:3,kills:200});G.award()', 'gift': "G.boss=null;G.bossDown('desert',G.player)", 'king': "G.boss=null;G.bossDown('ash',G.player)", 'fire': 'G.kindle({id:3,x:G.player.x,y:G.player.y},G.world.fires[3])', 'chest': 'G.openChest(G.world.chests[0])', 'heart': 'G.openChest(G.world.chests[3])',
 }
 PAGES = "(()=>{const u=ember.ui,m=u.modal;if(!m||m.type!=='dialog')return m?1:0;m.n=999;if(m.i<m.pages.length-1){m.i++;m.n=999;return 2}return 1})()"
 SPY = """async()=>{const u=ember.ui,was=u.text.bind(u);window.L=await import('/src/lang.js');window.T=(await import('/src/content.js')).TALK;window.out=new Set();

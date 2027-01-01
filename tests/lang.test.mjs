@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { LANGS, guessLang, missed, setLang, tr } from '../game/src/lang.js';
 import { FR } from '../game/src/fr.js';
 import { buildFont } from '../game/src/font.js';
-import { BOSSES, QUESTS, SHOP, SWORDS, newGame, parseSave, readFile } from '../game/src/rules/state.js';
+import { BOSSES, GOALS, QUESTS, SHOP, SWORDS, newGame, parseSave, readFile } from '../game/src/rules/state.js';
 import { BIOME_NAMES, generate } from '../game/src/rules/worldgen.js';
 import { CREDITS, ENDING, INTRO, TAGLINE, objective } from '../game/src/content.js';
 import { UI } from '../game/src/ui.js';
@@ -23,7 +23,7 @@ function asked(src) {
   return out;
 }
 const html = readFileSync('game/index.html', 'utf8');
-const data = [...Object.values(BOSSES).flatMap((b) => [b.name, b.title, b.gift, b.giftText]), ...SWORDS.map((s) => s.name), ...SHOP.flatMap((s) => [s.name, s.text]), ...Object.values(QUESTS).map((q) => q.name), ...BIOME_NAMES, ...world.fires.map((f) => f.name), ...world.shrines.map((s) => s.name),
+const data = [...Object.values(BOSSES).flatMap((b) => [b.name, b.title, b.gift, b.giftText]), ...SWORDS.map((s) => s.name), ...GOALS.flatMap((g) => [g.name, g.text]), ...SHOP.flatMap((s) => [s.name, s.text]), ...Object.values(QUESTS).map((q) => q.name), ...BIOME_NAMES, ...world.fires.map((f) => f.name), ...world.shrines.map((s) => s.name),
   ...INTRO, ...ENDING, CREDITS, TAGLINE, 'Hearthvale', ...read('content.js').match(/const FLAMES = \{(.*)\}/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1)), ...[...read('rules/state.js').matchAll(/error: '([^']+)'/g)].map((m) => m[1]),
   ...[...html.matchAll(/<p[^>]*>([^<]+)<\/p>/g)].map((m) => m[1]), html.match(/aria-label="([^"]+)"/)[1]].filter(Boolean);
 const wanted = new Set([...FILES.flatMap((f) => asked(read(f))), ...data]);

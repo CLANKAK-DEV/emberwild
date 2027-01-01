@@ -7,7 +7,7 @@ import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
-import { BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, decodeExplored, die, encodeExplored, gainXp, heal, maxHp, maxPotions, newGame, parseSave, questCount, questEvent, questState, readFile, startQuest, writeFile } from '../rules/state.js';
+import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, parseSave, questCount, questEvent, questState, readFile, startQuest, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
 import { Fx } from '../fx.js';
 import { Player } from '../player.js';
@@ -41,7 +41,7 @@ export class World extends Phaser.Scene {
     this.built = new Set(); for (const m of w.landmarks) for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) this.built.add(idx(x, y));
     for (const m of w.landmarks) for (const q of m.pieces) { const k = ((q.ty / CHUNK) | 0) * NC + ((q.tx / CHUNK) | 0); if (!this.scenery.has(k)) this.scenery.set(k, []); this.scenery.get(k).push(q); }
     const land = new Uint8Array(CELLS * CELLS); for (let i = 0; i < W * H; i++) if (w.reach[i]) land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1;
-    this.landCells = land.reduce((a, b) => a + b, 0);
+    this.land = land; this.landCells = land.reduce((a, b) => a + b, 0);
     this.state = newGame(w); this.explored = decodeExplored(''); this.saved = this.readSave();
     // Phaser sorts with its own merge sort. The browser's sort is stable too, and far quicker on a list that is almost in order.
     const list = this.children; list.depthSort = () => { if (!list.sortChildrenFlag) return; list.list.sort((a, b) => a._depth - b._depth); list.sortChildrenFlag = false; };
@@ -272,7 +272,22 @@ export class World extends Phaser.Scene {
     const ui = this.ui, s = this.state, quests = Object.keys(QUESTS).filter((id) => ['active', 'ready'].includes(questState(s, id))); this.save();
     const mins = Math.floor(s.playtime / 60);
     ui.menu({ title: tr`Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${tr(QUESTS[id].name)} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : tr('The game saves on its own, and at every campfire.'), width: 210,
-      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Achievements'), right: `${s.goals.length}/${GOALS.length}`, pick: () => this.goalsMenu(() => this.pauseMenu()) }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+  }
+  /** How much of the island has been seen, 0 to 100. */
+  found() { return Math.min(100, Math.round((this.explored.reduce((q, v, i) => q + (v & this.land[i]), 0) / this.landCells) * 100)); }
+  /** Announces new achievements, but never in the middle of a guardian fight. */
+  award() {
+    if (this.boss?.awake) return; const won = newGoals(this.state, this.world, this.found()); if (!won.length) return;
+    if (won.length > 2) this.ui.toast(tr`${won.length} achievements earned`, 'item/container'); else for (const g of won) this.ui.toast(tr`Achievement: ${tr(g.name)}`, g.icon);
+    this.sound.play('success', { vol: 0.6 }); this.save();
+  }
+  goalsMenu(back) {
+    const s = this.state, found = this.found();
+    this.ui.menu({ title: tr`Achievements   ${s.goals.length}/${GOALS.length}`, width: 236, note: ' ', items: [...GOALS.map((g) => {
+      const done = s.goals.includes(g.id), [n, need] = goalCount(g, s, this.world, found);
+      return { label: tr(g.name), icon: g.icon, right: done ? tr('Won') : g.id === 'map' ? `${n}%` : `${n}/${need}`, note: tr(g.text), info: true, soft: !done };
+    }), { label: tr('Back'), note: tr('Achievements are saved with your adventure.'), pick: back }], back });
   }
   settingsMenu(back) {
     const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? tr('On') : tr('Off')), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
@@ -317,6 +332,7 @@ export class World extends Phaser.Scene {
   secure(id) {
     const s = this.state; if (id === 'ash' ? s.king : s.embers.includes(id)) return;
     if (id === 'ash') s.king = true; else s.embers.push(id);
+    if (this.boss?.clean) s.clean = true;
     this.wonLevels = gainXp(s, id === 'ash' ? 400 : 60 + 45 * s.embers.length); this.save();
   }
   bossDown(id, at) {
@@ -435,7 +451,7 @@ export class World extends Phaser.Scene {
     this.prompt = P.dead || P.frozen || P.mode !== 'walk' || this.boss?.awake || this.calm ? null : this.findPrompt();
     if (this.prompt && inp.take('interact', 'accept')) { this.sound.play('accept', { vol: 0.5 }); this.prompt.act(); }
     else if (inp.take('map') && !P.dead) { this.ui.map(); this.sound.play('move'); } else if (inp.take('pause') && !P.dead) this.pauseMenu();
-    if ((this.tick = (this.tick || 0) - dt) < 0) { this.tick = 0.4; this.populate(); this.chart(); this.growBack(); }
+    if ((this.tick = (this.tick || 0) - dt) < 0) { this.tick = 0.4; this.populate(); this.chart(); this.growBack(); this.award(); }
     if ((this.autosave = (this.autosave ?? 30) - dt) < 0) { this.autosave = 30; if (!this.boss?.awake) this.save(); }
   }
 

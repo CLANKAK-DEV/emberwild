@@ -1,4 +1,5 @@
 // Player progress, numbers, quests and saves. Pure data and functions: no Phaser, no DOM.
+import { BIOME_NAMES } from './worldgen.js';
 
 export const SAVE_VERSION = 1;
 export const EMBERS = ['forest', 'snow', 'desert', 'swamp'];
@@ -57,11 +58,36 @@ export const QUESTS = {
   cat: { name: 'Where is Biscuit?', giver: 'child', kind: 'flag', target: 'cat', need: 1, text: "Find Pip's cat deep in the western forest", reward: { hearts: 1, xp: 40 } },
 };
 
+/** Achievements. count gives [progress, needed] from the save alone, so older saves earn what they already did. found is the explored share, 0 to 100. */
+export const GOALS = [
+  { id: 'fire', name: 'First Light', text: 'Kindle your first campfire', icon: 'p/fire/3', count: (s) => [s.fires.length - 1, 1] },
+  { id: 'fires', name: 'Every Flame', text: 'Kindle every campfire', icon: 'p/fire/3', count: (s, w) => [s.fires.length, w.fires.length] },
+  { id: 'lands', name: 'The Long Walk', text: 'Set foot in all six lands', icon: 'item/petal', count: (s) => [BIOME_NAMES.slice(1).filter((n) => s.met.includes('z:' + n.slice(0, 18))).length, 6] },
+  { id: 'map', name: 'Cartographer', text: 'Explore 95% of the island', icon: 'item/petal', count: (s, w, found) => [found, 95] },
+  { id: 'chests', name: 'Treasure Hunt', text: 'Open 20 chests', icon: 'item/coin/0', count: (s) => [s.chests.length, 20] },
+  { id: 'allchests', name: 'Nothing Left Behind', text: 'Open every chest', icon: 'item/coin/0', count: (s, w) => [s.chests.length, w.chests.length] },
+  { id: 'cat', name: "A Cat's Friend", text: 'Find Biscuit', icon: 'item/container', count: (s) => [s.quests.cat?.n || 0, 1] },
+  { id: 'quests', name: 'Kind Heart', text: 'Finish the three village tasks', icon: 'item/container', count: (s) => [Object.keys(QUESTS).filter((id) => s.quests[id]?.done).length, 3] },
+  { id: 'kills', name: 'A Hundred Fights', text: 'Beat 100 foes', icon: 'item/sword', count: (s) => [s.kills, 100] },
+  { id: 'level', name: 'The Flame Grows', text: 'Reach level 10', icon: 'item/potion', count: (s) => [s.level, 10] },
+  { id: 'sword', name: "Bram's Masterpiece", text: 'Forge the Hearthsteel sword', icon: 'item/sword', count: (s) => [s.sword, SWORDS.length - 1] },
+  { id: 'flame', name: 'A Second Flame', text: 'Beat a guardian', icon: 'p/fire/3', count: (s) => [s.embers.length, 1] },
+  { id: 'flames', name: 'Four Flames', text: 'Win all four flames', icon: 'p/fire/3', count: (s) => [s.embers.length, EMBERS.length] },
+  { id: 'clean', name: 'Not a Scratch', text: 'Beat a guardian without being hit', icon: 'item/sword', count: (s) => [s.clean ? 1 : 0, 1] },
+  { id: 'won', name: 'Home at Last', text: 'Bring the fire back to the Great Hearth', icon: 'p/fire/3', count: (s) => [s.won ? 1 : 0, 1] },
+];
+export function goalCount(g, s, world, found) { const [n, need] = g.count(s, world, found); return [Math.min(need, Math.max(0, n)), need]; }
+/** Records the goals just reached and returns them. A goal once won is kept. */
+export function newGoals(s, world, found) {
+  const won = GOALS.filter((g) => { if (s.goals.includes(g.id)) return false; const [n, need] = goalCount(g, s, world, found); return n >= need; });
+  s.goals.push(...won.map((g) => g.id)); return won;
+}
+
 export function newGame(world) {
   return {
     v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
     potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
-    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false,
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, // clean: a guardian fell without landing a hit
   };
 }
 
@@ -181,6 +207,7 @@ export function parseSave(text, world) {
   ids('embers', (e) => EMBERS.includes(e));
   ids('fires', (i) => Number.isInteger(i) && i >= 0 && i < world.fires.length);
   ids('chests', (i) => Number.isInteger(i) && i >= 0 && i < world.chests.length);
+  ids('goals', (id) => GOALS.some((g) => g.id === id)); s.clean = raw.clean === true;
   ids('met', (m) => typeof m === 'string' && m.length < 24); s.met = s.met.slice(0, 64);
   if (!s.fires.includes(0)) s.fires.unshift(0);
   s.lastFire = s.fires.includes(raw.lastFire) ? raw.lastFire : 0;

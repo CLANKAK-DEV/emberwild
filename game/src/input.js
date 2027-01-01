@@ -35,6 +35,7 @@ export class Input {
     addEventListener('pointercancel', (e) => this.fingerUp(e, false));
     addEventListener('touchend', () => this.first()); // phones allow sound only once a finger lifts
     target.addEventListener('contextmenu', (e) => e.preventDefault());
+    target.addEventListener('wheel', (e) => { if (!e.ctrlKey) this.scroll += e.deltaY * (e.deltaMode ? 20 : 1); }, { passive: true }); // long lists; Ctrl and the wheel zoom the page
   }
   /** While playing, fingers go to the stick and buttons. In menus one finger taps on release, or drags to scroll. */
   fingerDown(e) {

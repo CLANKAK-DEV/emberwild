@@ -119,6 +119,7 @@ export class Player {
   }
   hurt(dmg, x, y) {
     const G = this.G, s = G.state; if (this.inv > 0 || this.dead || this.mode === 'item' || G.calm) return false;
+    if (G.boss?.awake) G.boss.clean = false;
     s.hp -= dmg; this.inv = 0.95; this.flash = 0.12; this.calm = 0; this.regen = 0; this.charge = 0;
     const a = Math.atan2(this.y - y, this.x - x); this.kx = Math.cos(a) * 190; this.ky = Math.sin(a) * 190; this.mode = 'hurt'; this.t = 0;
     G.sound.play('hurt'); G.freeze(0.09); G.shake(0.42); G.ui.hurt = 1; G.ui.float(this.x, this.y - 18, '-' + (dmg / 4).toString().replace(/^0/, ''), '#ff9b86');

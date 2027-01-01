@@ -103,6 +103,16 @@ export const FR = {
   'Biscuit likes quiet places. West, then a little north, deep in the trees!': "Biscuit aime les coins tranquilles. À l'ouest, puis un peu au nord, tout au fond des bois !", 'BISCUIT! You found him! Mama says this belongs to a hero. That is you!': "BISCUIT ! Tu l'as retrouvé ! Maman dit que ça récompense le courage. C'est pour toi !", 'Biscuit says thank you. He says it in cat.': 'Biscuit te dit merci. Il le dit en chat.',
   'Prrrrrt.': 'Prrrrrt.', 'Mrow?': 'Mraou ?', 'He sniffs your ember, decides you are warm, and trots off toward the village.': 'Il renifle ta braise, décide que tu tiens chaud, et repart au trot vers le village.', 'Tell Pip that Biscuit is safe': 'Dis à Pip que Biscuit va bien',
 
+  // Achievements
+  'Achievements': 'Succès', 'Achievements   {0}/{1}': 'Succès   {0}/{1}', 'Achievement: {0}': 'Succès : {0}', '{0} achievements earned': '{0} succès obtenus', 'Won': 'Réussi', 'Achievements are saved with your adventure.': 'Les succès sont sauvegardés avec ton aventure.',
+  'First Light': 'Premier feu', 'Kindle your first campfire': 'Allume ton premier feu de camp', 'Every Flame': 'Tous les feux', 'Kindle every campfire': 'Allume tous les feux de camp',
+  'The Long Walk': 'La longue marche', 'Set foot in all six lands': 'Pose le pied dans les six contrées', 'Cartographer': 'Cartographe', 'Explore 95% of the island': "Explore 95\u00a0% de l'île",
+  'Treasure Hunt': 'Chasse au trésor', 'Open 20 chests': 'Ouvre 20 coffres', 'Nothing Left Behind': 'Rien ne se perd', 'Open every chest': 'Ouvre tous les coffres',
+  "A Cat's Friend": "L'amitié d'un chat", 'Find Biscuit': 'Trouve Biscuit', 'Kind Heart': 'Cœur généreux', 'Finish the three village tasks': 'Termine les trois quêtes du village',
+  'A Hundred Fights': 'Cent combats', 'Beat 100 foes': 'Triomphe de 100 ennemis', 'The Flame Grows': 'La flamme grandit', 'Reach level 10': 'Atteins le niveau 10',
+  "Bram's Masterpiece": "Le chef-d'œuvre de Bram", 'Forge the Hearthsteel sword': "Forge l'épée en Acier du Foyer", 'A Second Flame': 'Une deuxième flamme', 'Beat a guardian': "Triomphe d'un gardien",
+  'Four Flames': 'Quatre flammes', 'Win all four flames': 'Gagne les quatre flammes', 'Not a Scratch': 'Sans une égratignure', 'Beat a guardian without being hit': "Triomphe d'un gardien sans prendre un seul coup",
+  'Home at Last': 'Enfin chez soi', 'Bring the fire back to the Great Hearth': 'Ramène le feu au Grand Foyer',
   // Around the game
   'Missing file: {0}': 'Fichier manquant : {0}', 'The ground could not be painted. {0}': "Le sol n'a pas pu être dessiné. {0}",
   'Kindling the hearth…': 'On ravive le foyer…', 'Turn your phone sideways to play': 'Tourne ton téléphone sur le côté pour jouer', "Nothing happens? Turn on automatic rotation in your phone's settings.": 'Rien ne se passe ? Active la rotation automatique dans les réglages du téléphone.',
