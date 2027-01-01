@@ -7,7 +7,7 @@ import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
-import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, parseSave, questCount, questEvent, questState, readFile, startQuest, writeFile } from '../rules/state.js';
+import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
 import { Fx } from '../fx.js';
 import { Player } from '../player.js';
@@ -237,7 +237,7 @@ export class World extends Phaser.Scene {
   later(t, fn) { this.jobs.push({ t, fn }); }
   /** Fade out, run fn, wait for the ground to be ready, fade in. */
   fadeThrough(fn, done) { if (this.trans) return; this.trans = { fn, done }; this.ui.fadeTo = 1; this.player.frozen = true; }
-  clearField() { for (const e of this.enemies) e.remove(); this.enemies = []; this.tokens = 0; for (const q of this.shots) this.give(q.s); this.shots = []; this.critters.clear(); this.fx.clear(); this.jobs = []; this.ending = false; this.ui.banner = null; for (const c of this.world.camps) c.live = false; if (this.boss) { this.boss.remove(); this.boss = null; } }
+  clearField() { for (const e of this.enemies) e.remove(); this.enemies = []; this.tokens = 0; for (const q of this.shots) this.give(q.s); this.shots = []; this.critters.clear(); this.fx.clear(); this.jobs = []; this.ending = false; this.ui.banner = null; for (const c of this.world.camps) c.live = false; if (this.boss) { this.boss.remove(); this.boss = null; } this.recall = null; this.hush = 0; }
   toTitle(first = false) {
     const go = () => { this.save(); this.clearField(); this.started = false; this.saved = this.readSave(); this.state = newGame(this.world); this.refresh(); this.ui.toasts = []; this.ui.banner = null; this.titleMenu(); this.cam = { x: 128 * 16, y: 126 * 16 }; };
     if (first) { go(); this.trans = { ready: true }; } else this.fadeThrough(go);
@@ -330,20 +330,37 @@ export class World extends Phaser.Scene {
   }
   /** Records the win on the killing blow, so quitting during the collapse never loses it. */
   secure(id) {
-    const s = this.state; if (id === 'ash' ? s.king : s.embers.includes(id)) return;
+    const s = this.state, b = this.boss;
+    if (b?.level) { if (b.clean) s.clean = true; b.won = winRematch(s, id, b.level, b.time); this.save(); return; }
+    if (id === 'ash' ? s.king : s.embers.includes(id)) return;
     if (id === 'ash') s.king = true; else s.embers.push(id);
-    if (this.boss?.clean) s.clean = true;
+    if (b?.clean) s.clean = true;
     this.wonLevels = gainXp(s, id === 'ash' ? 400 : 60 + 45 * s.embers.length); this.save();
   }
   bossDown(id, at) {
-    const s = this.state, P = this.player, D = BOSSES[id]; this.boss = null;
+    const s = this.state, P = this.player, D = BOSSES[id]; this.boss = this.recall = null; this.hush = 4; // no rematch offer until the win has been shown
+    if (at.level) return this.rematchDown(D, at);
     this.secure(id); heal(s, 999); P.hold('p/fire/3', 2.6); this.sound.play('power'); this.fx.play('ringo', P.x, P.y - 12, { fps: 8 }); this.fx.play('spark', at.x, at.y - 10, { fps: 12 });
     const ups = this.wonLevels; this.wonLevels = 0; this.refresh(); this.save();
     this.ui.title(id === 'ash' ? tr('The Hollow King has fallen') : tr`${tr(D.gift)} won`, id === 'ash' ? tr('The Hearth fire is yours to carry') : tr('A flame joins your ember'));
     this.later(2.8, () => {
       if (ups) this.levelUp(ups);
-      this.ui.dialog('hero', id === 'ash' ? tr('The whole flame') : tr(D.gift), id === 'ash' ? [tr('It is warm. After all this, it is only warm.'), tr('Carry it home. The Great Hearth is waiting.')] : [tr(D.giftText), ...(s.embers.length === 4 ? [tr('Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.')] : [])], () => this.save());
+      this.ui.dialog('hero', id === 'ash' ? tr('The whole flame') : tr(D.gift), id === 'ash' ? [tr('It is warm. After all this, it is only warm.'), tr('Carry it home. The Great Hearth is waiting.')] : [tr(D.giftText), ...(s.embers.length === 4 ? [tr('Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.')] : s.embers.length === 1 ? [tr('You can fight this guardian again at its shrine, whenever you like.')] : [])], () => { this.hush = 1.5; this.save(); });
     });
+  }
+  /** A beaten guardian can be called back from the middle of its shrine. */
+  rematchMenu(q) {
+    const s = this.state, ui = this.ui, level = rematchLevel(s, q.id), was = s.again[q.id];
+    ui.menu({ title: tr(BOSSES[q.id].name), width: 220, note: `${was ? tr`Rematches won: ${was.n}. Best time at strength ${Math.min(was.n, REMATCH_MAX)}: ${showTime(was.best)}.` : tr('This place remembers the fight. Your foe will be stronger this time.')}   ${tr`Reward: ${rematchCoins(level)} coins.`}`,
+      items: [{ label: tr('Fight again'), right: tr`Strength ${level}`, pick: () => { ui.close(); this.rematch(q, level); } }, { label: tr('Leave'), pick: () => ui.close() }], back: () => ui.close() });
+  }
+  rematch(q, level) {
+    this.fadeThrough(() => { this.clearField(); this.recall = q.id; this.boss = new Boss(this, q.id, level); this.player.teleport(...this.standAt(q.x * 16 + 8, q.y * 16 + 88)); this.snap(); });
+  }
+  /** The win and its coins were recorded on the killing blow; this only shows them. */
+  rematchDown(D, at) {
+    const P = this.player, { coins, record } = at.won, time = showTime(at.time); heal(this.state, 999); this.sound.play('success'); this.fx.play('ringo', P.x, P.y - 12, { fps: 8 }); this.fx.play('spark', at.x, at.y - 10, { fps: 12 });
+    this.ui.title(tr`${tr(D.name)} falls again`, record ? tr`Best time: ${time}` : tr`Time: ${time}`); this.ui.toast(tr`${coins} coins`, 'item/coin/0'); this.refresh(); this.save();
   }
   travel(f) { this.sound.play('magic', { rate: 0.8 }); this.fadeThrough(() => { this.clearField(); this.state.lastFire = f.id; this.player.teleport(f.x * 16 + 8, (f.y + 2) * 16); this.snap(); this.save(); }, () => this.sound.play('ignite', { vol: 0.6 })); }
 
@@ -357,6 +374,7 @@ export class World extends Phaser.Scene {
       if (f.id === 0 && s.king && !s.won) offer(f.x, f.y, tr('Give back the flame'), () => this.finale(), 24, 8); else if (!lit) offer(f.x, f.y, tr('Kindle'), () => this.kindle(f, n), 20, 6); else offer(f.x, f.y, tr('Rest'), () => this.rest(n), 20, 4);
     }
     w.chests.forEach((c) => { if (!s.chests.includes(c.id) && Math.abs(c.x * 16 - P.x) < 50) offer(c.x * 16 + 8, c.y * 16 + 8, tr('Open'), () => this.openChest(c)); });
+    if (!(this.hush > 0)) for (const q of w.shrines) if (canRematch(s, q.id)) offer(q.x * 16 + 8, q.y * 16 + 8, tr('Fight again'), () => this.rematchMenu(q), 14, 8);
     if (!this.cat.hide) offer(this.cat.at.x, this.cat.at.y, tr('Pet the cat'), () => this.petCat(), 16);
     return best;
   }
@@ -424,8 +442,8 @@ export class World extends Phaser.Scene {
     const night = this.sky.night > 0.75, shades = this.enemies.filter((e) => e.kind === 'shade');
     for (const e of shades) if (!night || Math.hypot(e.x - P.x, e.y - P.y) > 420) { this.fx.play('smoke', e.x, e.y - 6); e.gone = true; }
     if (night && !this.safeAt(P.x, P.y) && shades.length < 3 && this.time0 > (this.shadeT || 0)) { this.shadeT = this.time0 + 7 + Math.random() * 7; const a = Math.random() * 6.283, x = P.x + Math.cos(a) * 170, y = P.y + Math.sin(a) * 130; if (!this.safeAt(x, y) && !this.solidAt(x, y)) { this.spawn('shade', x, y); this.fx.play('smoke', x, y - 6, { tint: 0x8888cc }); } }
-    // The guardian of the nearest shrine waits there until its flame is won.
-    const q = this.world.shrines.find((o) => Math.hypot(o.x * 16 - P.x, o.y * 16 - P.y) < 420), want = q && (q.id === 'ash' ? !s.king : !s.embers.includes(q.id)) ? q.id : null;
+    // The guardian of the nearest shrine waits there until its flame is won, or while it is called back.
+    const q = this.world.shrines.find((o) => Math.hypot(o.x * 16 - P.x, o.y * 16 - P.y) < 420), want = q && (q.id === this.recall || (q.id === 'ash' ? !s.king : !s.embers.includes(q.id))) ? q.id : null;
     if (this.boss && this.boss.id !== want) { this.boss.remove(); this.boss = null; } if (want && !this.boss) this.boss = new Boss(this, want);
   }
   chart() {
@@ -444,7 +462,7 @@ export class World extends Phaser.Scene {
   }
 
   simulate(dt) {
-    const s = this.state, inp = this.input, P = this.player; s.playtime += dt; const before = s.clock; s.clock = (s.clock + dt / 480) % 1; if (before < 0.24 && s.clock >= 0.24) s.day++;
+    const s = this.state, inp = this.input, P = this.player; s.playtime += dt; this.hush -= dt; const before = s.clock; s.clock = (s.clock + dt / 480) % 1; if (before < 0.24 && s.clock >= 0.24) s.day++;
     this.jobs = this.jobs.filter((j) => ((j.t -= dt) > 0 ? true : (j.go = true))); const due = this.jobs.filter((j) => j.go); this.jobs = this.jobs.filter((j) => !j.go); for (const j of due) j.fn();
     P.update(dt); for (const e of this.enemies) if (!e.gone) e.update(dt); this.boss?.update(dt); this.updateShots(dt); this.critters.update(dt); this.fx.update(dt);
     this.enemies = this.enemies.filter((e) => (e.gone ? (e.remove(), false) : true));

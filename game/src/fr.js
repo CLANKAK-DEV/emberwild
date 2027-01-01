@@ -57,6 +57,9 @@ export const FR = {
   'Grandmother Croak': 'Grand-Mère Croâ', 'Guardian of the Mirefen': 'Gardienne de la Mornemare', 'Living Flame': 'Flamme Vivante', 'You slowly heal while out of combat.': 'Tu guéris lentement hors combat.',
   'The Hollow King': 'Le Roi Creux', 'He who swallowed the Hearth': 'Celui qui a avalé le Foyer',
   '{0} won': 'Don reçu : {0}', 'A flame joins your ember': 'Une flamme rejoint ta braise', 'The Hollow King has fallen': 'Le Roi Creux est tombé', 'The Hearth fire is yours to carry': 'Le feu du Foyer est entre tes mains',
+  'Fight again': 'Combattre encore', 'Strength {0}': 'Force {0}', 'Rematch, strength {0}': 'Revanche, force {0}', 'Reward: {0} coins.': 'Récompense : {0} pièces.', '{0} falls again': '{0} tombe encore', 'Time: {0}': 'Temps : {0}', 'Best time: {0}': 'Meilleur temps : {0}',
+  'This place remembers the fight. Your foe will be stronger this time.': "Ce lieu se souvient du combat. Cette fois, l'adversaire aura plus de force.", 'Rematches won: {0}. Best time at strength {1}: {2}.': 'Revanches gagnées : {0}. Meilleur temps en force {1} : {2}.',
+  'You can fight this guardian again at its shrine, whenever you like.': 'Tu peux refaire ce combat dans ce sanctuaire, quand tu veux.',
   'The whole flame': 'La flamme entière', 'It is warm. After all this, it is only warm.': 'Elle est chaude. Après tout ça, elle est simplement chaude.', 'Carry it home. The Great Hearth is waiting.': 'Ramène-la. Le Grand Foyer attend.', 'Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.': 'Loin au nord-est, la pierre grince contre la pierre. La porte du Trône Creux est ouverte.',
 
   // Swords, shop and tasks
@@ -82,7 +85,7 @@ export const FR = {
   'Go west, north, east or south, in any order you like. I have marked the shrines on your map.': "Va à l'ouest, au nord, à l'est ou au sud, dans l'ordre que tu veux. J'ai marqué les sanctuaires sur ta carte.",
   'Light every campfire you find. Fire remembers fire: you can rest there, and step from one to another.': "Allume chaque feu de camp que tu trouves. Le feu se souvient du feu : tu peux t'y reposer, et passer de l'un à l'autre.",
   'Shrines marked on the map': 'Sanctuaires marqués sur la carte',
-  'Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.': "Écoute ce crépitement. J'avais oublié comme il était fort. Merci, porte-braise.",
+  'Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.': "Écoute ce crépitement. J'avais oublié comme il était fort. Merci, porte-braise.", 'The guardians still walk in their shrines, and the Hollow King in his. Stand in the middle and call, if you want a good fight.': "Les gardiens rôdent encore dans leurs sanctuaires, et le Roi Creux près de son trône. Place-toi au centre et appelle, si tu veux un beau combat.",
   'You carry the whole Hearth inside you! Quickly, touch the Great Hearth and give it back.': 'Tu portes tout le Foyer en toi ! Vite, touche le Grand Foyer et rends-lui sa flamme.',
   'All four flames. I never thought I would live to see it.': 'Les quatre flammes. Je ne pensais pas vivre assez longtemps pour voir ça.', 'The gate in the Ashlands is open. The road runs north, then east. Bring tonics, and a good blade.': "La porte des Terres de Cendre est ouverte. La route va au nord, puis à l'est. Emporte des potions, et une bonne lame.",
   'The nearest shrine lies in {0}.': 'Le sanctuaire le plus proche est dans {0}.', 'If a guardian is too strong, come back later. Grow. Light fires. Ask Bram about your sword.': 'Si un gardien est trop fort, reviens plus tard. Progresse. Allume des feux. Parle de ton épée à Bram.',

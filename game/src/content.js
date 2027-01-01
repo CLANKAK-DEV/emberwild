@@ -38,7 +38,7 @@ export const TALK = {
       tr('Go west, north, east or south, in any order you like. I have marked the shrines on your map.'),
       tr('Light every campfire you find. Fire remembers fire: you can rest there, and step from one to another.'),
     ], () => { s.met.push('elder'); G.ui.toast(tr('Shrines marked on the map'), 'p/fire/3'); G.hintText(G.input.say(tr('Tab opens the map'), tr('View opens the map'), tr('Tap the small map to open it'))); G.save(); });
-    if (s.won) return say(tr('Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.'));
+    if (s.won) return say([tr('Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.'), tr('The guardians still walk in their shrines, and the Hollow King in his. Stand in the middle and call, if you want a good fight.')]);
     if (s.king) return say(tr('You carry the whole Hearth inside you! Quickly, touch the Great Hearth and give it back.'));
     if (s.embers.length === 4) return say([tr('All four flames. I never thought I would live to see it.'), tr('The gate in the Ashlands is open. The road runs north, then east. Bring tonics, and a good blade.')]);
     if (!s.embers.length) return say([tr`The nearest shrine lies in ${tr(FLAMES.forest)}.`, tr('If a guardian is too strong, come back later. Grow. Light fires. Ask Bram about your sword.')]);

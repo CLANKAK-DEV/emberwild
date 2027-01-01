@@ -1,7 +1,7 @@
 // Guardians. Each fight is a script built from a few shared moves (chase, charge, leap, zones, bullet patterns), written
 // as generators: every `yield` waits one frame and receives the elapsed time.
 import { tr } from './lang.js';
-import { bossStats } from './rules/state.js';
+import { bossStats, rematchStats } from './rules/state.js';
 import { boxFree, moveBox } from './rules/motion.js';
 
 const TAU = Math.PI * 2, ARENA = 150, WAKE = 122;
@@ -15,13 +15,14 @@ const LOOK = {
 };
 
 export class Boss {
-  constructor(G, id) {
+  /** level 0 is the first fight; 1 and up is a rematch. */
+  constructor(G, id, level = 0) {
     const s = G.world.shrines.find((q) => q.id === id);
-    Object.assign(this, { G, id, look: LOOK[id], cx: s.x * 16 + 8, cy: s.y * 16 + 8, hw: 8, hh: 6, awake: false, gone: false });
+    Object.assign(this, { G, id, level, look: LOOK[id], cx: s.x * 16 + 8, cy: s.y * 16 + 8, hw: 8, hh: 6, awake: false, gone: false });
     this.spr = G.take(`boss/${id}/idle/0`); this.shadow = G.takeDisc(12, 'dark', false); this.ring = []; this.reset();
   }
   reset() {
-    this.def = bossStats(this.id, this.G.state.embers.length);
+    const s = this.G.state; this.def = this.level ? rematchStats(s, this.id, this.level) : bossStats(this.id, s.embers.length); this.time = 0;
     Object.assign(this, { x: this.cx, y: this.cy - 10, z: 0, hp: this.def.maxHp, maxHp: this.def.maxHp, shown: this.def.maxHp, r: this.def.radius, awake: false, danger: false, flash: 0, t: 0, anim: 'idle', at: 0, flip: false, dying: 0, script: null, phase: 1, kx: 0, ky: 0, side: 'L', hidden: false });
     for (const q of this.ring) this.G.give(q); this.ring = [];
   }
@@ -29,7 +30,7 @@ export class Boss {
   get rage() { return this.phase > 1 ? 1.28 : 1; }
 
   wake() {
-    const G = this.G; this.reset(); this.awake = this.clean = true; this.def = { ...this.def }; G.ui.title(tr(this.def.name), tr(this.def.title)); G.sound.play('alert', { rate: 0.6 }); G.sound.play('slam'); G.shake(0.6);
+    const G = this.G; this.reset(); this.awake = this.clean = true; this.def = { ...this.def }; G.ui.title(tr(this.def.name), this.level ? tr`Rematch, strength ${this.level}` : tr(this.def.title)); G.sound.play('alert', { rate: 0.6 }); G.sound.play('slam'); G.shake(0.6);
     for (let i = 0; i < 44; i++) this.ring.push(G.take('p/fire/2').setOrigin(0.5, 0.9).setTint(this.look.fire));
     this.script = this.run(); this.script.next(0);
     G.save(); // so that leaving mid-fight never loses progress
@@ -51,6 +52,7 @@ export class Boss {
     const G = this.G, P = G.player; this.t += dt; this.at += dt; this.flash = Math.max(0, this.flash - dt); this.shown += (Math.max(0, this.hp) - this.shown) * Math.min(1, dt * 3);
     if (!this.awake) { if (!P.dead && !G.ui.modal && Math.hypot(P.x - this.cx, P.y - this.cy) < WAKE) this.wake(); return; }
     if (this.dying) { this.fall(dt); return; }
+    if (!P.dead) this.time += dt;
     const k = Math.exp(-dt * 7); this.kx *= k; this.ky *= k; this.x += this.kx * dt; this.y += this.ky * dt;
     if (!P.dead) this.script.next(dt * this.rage);
     this.keep();
@@ -67,7 +69,8 @@ export class Boss {
   fall(dt) {
     const G = this.G, was = Math.floor(this.dying * 7); this.dying += dt; this.play('hit');
     if (Math.floor(this.dying * 7) !== was && this.dying < 2) { G.fx.play('boom', this.x + (Math.random() - 0.5) * 40, this.y - 14 + (Math.random() - 0.5) * 34, { fps: 18, depth: 4090 }); G.sound.play('boom', { vol: 0.5, vary: 0.25 }); G.shake(0.25); }
-    if (this.dying > 2.3) { G.fx.play('smoke', this.x, this.y - 12, { fps: 9, depth: 4090 }); G.fx.burst('px', this.x, this.y - 12, 26, { speed: 200, up: 160, life: 1, tint: this.look.fire }); G.fx.drop('coin', this.x, this.y, 22); const id = this.id; this.remove(); G.bossDown(id, this); }
+    if (this.dying > 2.3) { G.fx.play('smoke', this.x, this.y - 12, { fps: 9, depth: 4090 }); G.fx.burst('px', this.x, this.y - 12, 26, { speed: 200, up: 160, life: 1, tint: this.look.fire }); G.fx.drop('coin', this.x, this.y, 22, { paid: this.level > 0 }); // rematch coins were paid on the killing blow
+      const id = this.id; this.remove(); G.bossDown(id, this); }
   }
 
   // --- moves ------------------------------------------------------------------------------------------------------

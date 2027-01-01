@@ -38,6 +38,21 @@ export function bossStats(id, emberCount) {
   return { ...b, maxHp: Math.round(b.hp * (1 + 0.75 * emberCount)), dmg: b.dmg + (emberCount >= 2 ? 1 : 0) };
 }
 
+// Rematches: a beaten guardian can be called back at its shrine, stronger after each win up to REMATCH_MAX.
+// s.again keeps, for each guardian, n wins and the best time in seconds at the highest strength beaten.
+export const REMATCH_MAX = 5;
+export const canRematch = (s, id) => (id === 'ash' ? s.won : s.embers.includes(id));
+export const rematchLevel = (s, id) => Math.min(REMATCH_MAX, (s.again[id]?.n || 0) + 1);
+export const rematchCoins = (level) => 25 + 15 * level;
+export function rematchStats(s, id, level) { const b = bossStats(id, s.embers.length); return { ...b, maxHp: Math.round(b.maxHp * (1 + 0.25 * level)), dmg: b.dmg + Math.ceil(level / 2) }; }
+/** Records a won rematch. record is true for a first win at a new strength, or a better time at the highest one. */
+export function winRematch(s, id, level, seconds) {
+  const was = s.again[id], best = Math.max(0.1, Math.round(seconds * 10) / 10), coins = rematchCoins(level), record = !was || was.n < REMATCH_MAX || best < was.best;
+  s.again[id] = { n: (was?.n || 0) + 1, best: record ? best : was.best }; s.coins += coins;
+  return { coins, record };
+}
+export function showTime(seconds) { const t = Math.round(seconds * 10), m = Math.floor(t / 600); return `${m}:${((t % 600) / 10).toFixed(1).padStart(4, '0')}`; }
+
 export const SWORDS = [
   { name: 'Worn Blade', power: 0, tint: 0xffffff },
   { name: 'Iron Blade', power: 2, tint: 0xbfe8ff, ore: 6, coins: 60 },
@@ -87,7 +102,7 @@ export function newGame(world) {
   return {
     v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
     potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
-    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, // clean: a guardian fell without landing a hit
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, // clean: a guardian fell without landing a hit
   };
 }
 
@@ -216,6 +231,10 @@ export function parseSave(text, world) {
     if (q && typeof q === 'object') s.quests[id] = { n: Number.isFinite(q.n) ? Math.min(QUESTS[id].need, Math.max(0, Math.floor(q.n))) : 0, done: q.done === true };
   }
   s.king = raw.king === true; s.won = s.king && raw.won === true;
+  for (const id of Object.keys(BOSSES)) {
+    const q = canRematch(s, id) ? raw.again?.[id] : null, n = Number.isFinite(q?.n) ? Math.min(9999, Math.floor(q.n)) : 0;
+    if (n > 0 && Number.isFinite(q.best)) s.again[id] = { n, best: Math.min(5999.9, Math.max(0.1, Math.round(q.best * 10) / 10)) };
+  }
   s.explored = encodeExplored(decodeExplored(raw.explored));
   int('potions', 0, maxPotions(s)); int('hp', 1, maxHp(s));
   s.potions = Math.min(s.potions, maxPotions(s)); s.hp = Math.min(s.hp, maxHp(s));

@@ -1,5 +1,5 @@
 // The interface lives on its own canvas at the same pixel size as the world: HUD, dialogue, menus and map.
-import { maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL } from './rules/state.js';
+import { maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL, showTime } from './rules/state.js';
 import { W, H } from './rules/worldgen.js';
 import { TITLE, TAGLINE } from './content.js';
 import { ACCENT_H, buildFont, FONT_H } from './font.js';
@@ -330,7 +330,7 @@ export class UI {
     const b = game.boss;
     if (b && b.awake) {
       const w = Math.min(220, this.w - 60), bx = Math.round((this.w - w) / 2), by = this.h - 18;
-      this.text(tr(b.def.name), this.w / 2, by - 13, CREAM, { align: 'center', ...sh }); this.bar(bx, by, w, 5, b.shown / b.maxHp, '#fff0c0'); this.rect(bx, by, Math.round((w * Math.max(0, b.hp)) / b.maxHp), 5, RED);
+      this.text(tr(b.def.name), this.w / 2, by - 13, CREAM, { align: 'center', ...sh }); if (b.level) this.text(showTime(b.time).slice(0, -2), bx + w, by - 13, GOLD, { align: 'right', ...sh }); this.bar(bx, by, w, 5, b.shown / b.maxHp, '#fff0c0'); this.rect(bx, by, Math.round((w * Math.max(0, b.hp)) / b.maxHp), 5, RED);
     }
     if (game.hint && !this.modal) { this.g.globalAlpha = clamp(game.hint.t * 2, 0, 1); const hw = this.width(game.hint.text) + 14; this.plate(Math.round((this.w - hw) / 2), this.h - 38, hw, 17); this.text(game.hint.text, this.w / 2, this.h - 34, CREAM, { align: 'center', ...sh }); this.g.globalAlpha = 1; }
   }

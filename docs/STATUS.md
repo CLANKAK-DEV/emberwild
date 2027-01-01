@@ -1,12 +1,21 @@
 # Emberwild: status on 2027-01-01
 
-Version 1.5 is complete and playable. Start it with `play.bat`.
+Version 1.6 is complete and playable. Start it with `play.bat`.
+
+## New in 1.6: guardian rematches
+- Call a beaten guardian back from the middle of its shrine, and the Hollow King after the ending. Strength 1 to 5, 40 to 100
+  coins for each win, a clock on the health bar, and the best time at the highest strength beaten.
+- "Not a Scratch" can now be earned in a rematch, so every adventure can still win it.
+- Checked in a real browser: all five guardians, winning, losing, leaving in the middle, pausing, and a small simulated phone in
+  French. 112 of 112 tests pass.
+- Code review: one small problem fixed (after a pause, a rematch could be opened before the new gift was explained).
+- Measured with a simple automatic hero that never dodges: 26 seconds for Old Rootmaw at strength 5, about 44 for the King. It
+  takes about twice the damage a full-strength hero can survive, so dodging matters. Not checked: how hard it feels to players.
 
 ## New in 1.5: achievements
 - 15 goals, in English and French, with a page in the pause menu. They are saved with the adventure, and older saves earn
   what they already did.
 - Code review: one problem fixed (a mouse could not reach the end of the list). 103 of 103 tests pass.
-- "Not a Scratch" has one chance per guardian, so an adventure with every guardian already beaten cannot earn it.
 - Every goal can be reached: all 18 fires, all 44 chests and the whole island were checked.
 - Checked in a real browser: a fire, two guardians (with and without being hit), the ending, an older save, and a small
   simulated phone.
@@ -62,7 +71,7 @@ Version 1.5 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.5.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.6.0 since 2027-01-01. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist`, the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.
