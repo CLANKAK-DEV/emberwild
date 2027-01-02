@@ -38,6 +38,8 @@ def browser_page(width=1366, height=768, **options):
     with sync_playwright() as p:
         browser = p.chromium.launch(args=GPU)
         page = browser.new_page(viewport={'width': width, 'height': height}, **options)
+        # Tests on the website must not count as visits, so the counter's script is swapped for an empty one.
+        page.context.route('**://*.cloudflareinsights.com/**', lambda r: r.fulfill(status=200, content_type='text/javascript', body=''))
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
