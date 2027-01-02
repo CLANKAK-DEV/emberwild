@@ -88,11 +88,11 @@ def computer(url):
         for key in ('ArrowDown', 'ArrowDown', 'Enter'):
             page.keyboard.press(key)
             time.sleep(0.15)
-        check('the page opens from the pause menu', js('ember.ui.modal.title') == f'Achievements   {len(goals)}/15', js('ember.ui.modal.title'))
+        check('the page opens from the pause menu', js('ember.ui.modal.title') == f'Achievements   {len(goals)}/18', js('ember.ui.modal.title'))
         page.screenshot(path=OUT / 'goal-page.png')
         page.keyboard.press('Enter')
         time.sleep(0.15)
-        check('Enter on a goal does nothing', js('ember.ui.modal.items.length') == 16)
+        check('Enter on a goal does nothing', js('ember.ui.modal.items.length') == 19)
         page.mouse.move(683, 300)
         page.mouse.wheel(0, 2000)
         time.sleep(0.25)

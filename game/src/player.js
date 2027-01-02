@@ -43,7 +43,7 @@ export class Player {
     }
 
     const ground = G.terrainAt(this.x, this.y);
-    this.slow = ground === T.MURK ? 0.66 : 1;
+    this.slow = ground === T.MURK ? 0.66 : ground === T.SHOAL && !hasGift(s, 'tide') ? 0.84 : 1;
     if (this.mode === 'walk') {
       const v = SPEED * this.slow * (ground === T.PATH || ground === T.STONE || ground === T.BRIDGE ? 1.1 : 1) * (this.charge > 0.25 ? 0.6 : 1);
       tx = ax.x * v; ty = ax.y * v; grip = ground === T.ICE ? 3.2 : 16;
@@ -63,7 +63,7 @@ export class Player {
       if (this.t < 0.34) this.slash(42, 4, 2.3, 210);
       if (this.t > 0.42) this.mode = 'walk';
     } else if (this.mode === 'roll') {
-      const f = this.t / ROLL_T, v = ROLL_V * (1 - f * 0.45) * this.slow; this.vx = this.rx * v; this.vy = this.ry * v; tx = this.vx; ty = this.vy;
+      const f = this.t / ROLL_T, v = ROLL_V * (hasGift(s, 'tide') ? 1.34 : 1) * (1 - f * 0.45) * this.slow; this.vx = this.rx * v; this.vy = this.ry * v; tx = this.vx; ty = this.vy;
       if (f >= 1) { this.mode = 'walk'; this.vx *= 0.5; this.vy *= 0.5; }
     } else if (this.mode === 'hurt') { if (this.t > 0.22) this.mode = 'walk'; }
     else if (this.mode === 'item') { if (this.t > this.itemT) this.mode = 'walk'; }
@@ -105,14 +105,15 @@ export class Player {
   slash(reach, half, mult, push) {
     const G = this.G, ox = this.x, oy = this.y - 5, inArc = (x, y, r) => { const d = Math.hypot(x - ox, y - oy); return d < reach + r && (d < 10 + r || angDiff(Math.atan2(y - oy, x - ox), this.aim) < half); };
     for (const e of G.targets()) if (!this.hitSet.has(e) && inArc(e.x, e.y - 4 - (e.z || 0) * 0.5, e.r)) {
-      this.hitSet.add(e); const a = Math.atan2(e.y - oy, e.x - ox); this.strike(e, mult, a, push);
+      this.hitSet.add(e); const a = Math.atan2(e.y - oy, e.x - ox); this.strike(e, mult, a, push, Math.atan2(e.y - this.y, e.x - this.x));
     }
     for (const q of G.shots) if (!q.hero && !q.gone && inArc(q.x, q.y, 6)) { q.gone = true; G.fx.play('cut', q.x, q.y, { fps: 24 }); G.sound.play('stone', { vol: 0.4, rate: 1.5 }); }
     G.cutArea(ox, oy, reach - 4, inArc, this.hitSet);
   }
-  strike(e, mult, a, push) {
+  /** ground: where the blow comes from as seen on the ground, for foes that guard one side. */
+  strike(e, mult, a, push, ground = a) {
     const G = this.G, d = damage(power(G.state), mult, Math.random(), Math.random());
-    if (!e.hurt(d.amount, a, push)) return;
+    if (!e.hurt(d.amount, a, push, ground)) return;
     this.calm = 0; G.ui.float(e.x, e.y - 16 - (e.z || 0), d.amount, d.crit ? '#ffad5d' : '#ffffff');
     G.fx.play('cut', e.x, e.y - 6 - (e.z || 0), { fps: 26, rot: a }); G.fx.burst('px', e.x, e.y - 4, 4, { speed: 90, life: 0.3, tint: 0xfff0c0 });
     G.sound.play(Math.random() < 0.5 ? 'hit1' : 'hit2', { vol: d.crit ? 1 : 0.7 }); G.freeze(d.crit || mult > 1.5 ? 0.075 : 0.045); G.shake(mult > 1.5 ? 0.24 : 0.12);
@@ -129,7 +130,7 @@ export class Player {
   hold(frameIcon, time) { this.mode = 'item'; this.t = 0; this.itemT = time; this.dir = 0; this.vx = this.vy = 0; this.inv = Math.max(this.inv, time + 0.6); this.icon = frameIcon; }
   footstep(dt, ground) {
     if ((this.step += dt) < 0.27) return; this.step = 0; const G = this.G;
-    if (ground === T.MURK) { G.fx.burst('splash', this.x, this.y, 1, { speed: 10, up: 10, life: 0.3 }); G.sound.play('splash', { vol: 0.14 }); }
+    if (ground === T.MURK || ground === T.SHOAL) { G.fx.burst('splash', this.x, this.y, 1, { speed: 10, up: 10, life: 0.3 }); G.sound.play('splash', { vol: 0.14 }); }
     else if (ground !== T.ICE) G.fx.burst('px', this.x, this.y + 2, 1, { speed: 14, up: 22, life: 0.3, tint: ground === T.SNOW ? 0xffffff : ground === T.DESERT || ground === T.SAND ? 0xef914f : 0x8d977f });
   }
 

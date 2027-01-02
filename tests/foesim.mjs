@@ -9,7 +9,8 @@ export function sim(Foe, rows, { seed = 1, hero = [1, 1] } = {}) {
   const G = {
     grid: layer('#T~'), flyGrid: layer('#'), shotWall: layer('#T'), enemies: [], tokens: 0, time0: 0, calm: false, shots: [], hits: 0, state: { kills: 0 },
     player: { x: hero[0] * 16 + 8, y: hero[1] * 16 + 8, dead: false, inv: 0, hurt() { if (this.inv > 0) return false; this.inv = 0.8; G.hits++; return true; } },
-    safeAt: () => false, take: sprite, give() {}, shoot(q) { G.shots.push(q); }, sound: { play() {} }, ui: { float() {}, toast() {} }, shake() {}, freeze() {}, fx: { play() {}, burst() {}, drop() {} },
+    safeAt: () => false, take: sprite, give() {}, shoot(q) { G.shots.push(q); }, sound: { play() {} }, ui: { float() {}, toast() {} }, shake() {}, freeze() {}, fx: { play() {}, burst() {}, drop() {}, zone(x, y, r, delay, hit) { G.zones.push({ x, y, r, delay, hit }); }, pool(x, y, r, life, dmg) { G.pools.push({ x, y, r, life, dmg }); } },
+    zones: [], pools: [],
   };
   G.spawn = (kind, tx, ty, camp = null) => { const e = new Foe(G, kind, tx * 16 + 8, ty * 16 + 8, camp); G.enemies.push(e); return e; };
   G.step = (dt = 1 / 60) => {

@@ -4,12 +4,14 @@ Usage: python tools/import_assets.py <path-to-extracted-pack> [--atlas-only]
 --atlas-only rewrites atlas.png and atlas.json and leaves the font, music, sounds and licence alone.
 Pixels are decoded and re-encoded into one atlas, so no original PNG bytes or metadata are shipped.
 """
-import json
 import os
 import shutil
 import sys
 
 from PIL import Image, ImageDraw
+
+from atlas import pack
+from coast_art import art, coast
 
 SRC = sys.argv[1]
 ATLAS_ONLY = '--atlas-only' in sys.argv[2:]
@@ -58,7 +60,7 @@ for anim in ('Dead', 'Item'):
     for i in range(2):
         add(f'hero/{anim.lower()}/{i}', im.crop((0, i * 32, 32, i * 32 + 32)))
 dirs('katana', 'Actor/CharacterAnimated/Weapon/Katana.png', 64, 4)
-for npc, folder, rows in [('elder', 'OldMan', 4), ('smith', 'Monk', 4), ('herbalist', 'Woman', 4), ('captain', 'Knight', 4), ('child', 'Child', 2), ('merchant', 'Villager3', 4)]:
+for npc, folder, rows in [('elder', 'OldMan', 4), ('smith', 'Monk', 4), ('herbalist', 'Woman', 4), ('captain', 'Knight', 4), ('child', 'Child', 2), ('merchant', 'Villager3', 4), ('sailor', 'Skeleton', 4)]:
     dirs(f'npc/{npc}', f'Actor/Character/{folder}/SpriteSheet.png', 16, rows)
     add(f'face/{npc}', load(f'Actor/Character/{folder}/Faceset.png'))
 add('face/hero', load('Actor/CharacterAnimated/NinjaRed2/Faceset.png'))
@@ -66,7 +68,7 @@ add('face/cat', load('Actor/Animal/CatOrange/Faceset.png'))
 strip('cat', 'Actor/Animal/CatOrange/SpriteSheet.png', 22)
 MON = dict(slime='Slime4/Slime4', beast='Beast2/Beast2', mushling='Mushroom/mushroom', frostjaw='Reptile/Reptile', wisp='Spirit/SpriteSheet',
            crawler='SpiderYellow/SpriteSheet', stomper='TRex/SpriteSheet', toxic='Slime2/Slime2', bat='BlueBat/SpriteSheet', kappa='KappaGreen/SpriteSheet',
-           imp='Flam/SpriteSheet', skull='Skull/SpriteSheet', shade='Eye2/Eye2')
+           imp='Flam/SpriteSheet', skull='Skull/SpriteSheet', shade='Eye2/Eye2', shellback='Mollusc/Mollusc', octopus='Octopus2/SpriteSheet')
 for k, p in MON.items():
     dirs(f'mon/{k}', f'Actor/Monster/{p}.png', 16, 4)
 B = 'Actor/Boss/'
@@ -76,6 +78,7 @@ for boss, folder, cell, anims in [
     ('desert', 'GiantRedSamurai', 96, dict(idle='Idle', walk='Walk', attackL='AttackLeft', attackR='AttackRight', chargeL='ChargeLeft', chargeR='ChargeRight', hit='Hit')),
     ('swamp', 'GiantFrog', 40, dict(idle='Idle40x40', attack='Attack', charge='Charge', hit='Hit', jump='Jump')),
     ('ash', 'TenguRed', 82, dict(idle='Idle', walk='Walk', attack='Attack', hit='Hit', trans='Trans')),
+    ('tide', 'SquidRed', 76, dict(idle='Idle', walk='Walk', loop='AttackLoop', shoot='Shoot', hit='Hit')),
 ]:
     for a, f in anims.items():
         strip(f'boss/{boss}/{a}', f'{B}{folder}/{f}.png', cell)
@@ -85,7 +88,7 @@ for name, path, w in [
     ('fx/spin', 'FX/Slash/SpriteSheetCircular', 63), ('fx/boom', 'FX/Elemental/Explosion/SpriteSheet', 40), ('fx/smoke', 'FX/Smoke/Smoke/SpriteSheet', 32),
     ('fx/dust', 'FX/Smoke/SmokeCircular/SpriteSheet', 30), ('fx/spike', 'FX/Elemental/RockSpike/SpriteSheet', 54), ('fx/plant', 'FX/Elemental/Plant/SpriteSheet', 30),
     ('fx/ice', 'FX/Elemental/Ice/SpriteSheet', 32), ('fx/ring', 'FX/Magic/Circle/SpriteSheetWhite', 32), ('fx/ringo', 'FX/Magic/Circle/SpriteSheetOrange', 32),
-    ('fx/cut', 'FX/Attack/Cut/SpriteSheet', 32), ('fx/aura', 'FX/Magic/Aura/SpriteSheet', 25), ('fx/spark', 'FX/Magic/Spark/SpriteSheet', 30),
+    ('fx/cut', 'FX/Attack/Cut/SpriteSheet', 32), ('fx/aura', 'FX/Magic/Aura/SpriteSheet', 25), ('fx/spark', 'FX/Magic/Spark/SpriteSheet', 30), ('fx/spout', 'FX/Elemental/WaterPillar/SpriteSheet', 30),
     ('shot/fire', 'FX/Projectile/Fireball', 16), ('shot/energy', 'FX/Projectile/EnergyBall', 16), ('shot/ice', 'FX/Projectile/IceSpike', 18),
     ('shot/plant', 'FX/Projectile/PlantSpike', 24), ('shot/rock', 'FX/Projectile/SpriteSheetRock', 16), ('shot/orb', 'FX/Projectile/BigEnergyBall', 24),
     ('p/fire', 'FX/Particle/Fire', 8), ('p/leaf', 'FX/Particle/Leaf', 12), ('p/pink', 'FX/Particle/LeafPink', 12), ('p/snow', 'FX/Particle/Snow', 8), ('p/rain', 'FX/Particle/Rain', 8),
@@ -151,19 +154,7 @@ add('shadow', sh)
 add('px', Image.new('RGBA', (2, 2), (255, 255, 255, 255)))
 
 # --- scenery: hand-drawn pieces the pack does not have, in the pack's palette ------------------------------------
-PAL = {'k': '141b1b', 'G': '74a334', 'g': 'adbc3a', 'd': '56864c', 'r': 'e2384d', 'o': 'ff9554', 'O': 'e46d3a', 'y': 'ffe18d', 'w': 'f2eaf1',
-       's': 'd2c9c9', 'b': '965340', 'B': '7d3e24', 't': 'ffcb8d', 'T': 'bd7959', 'c': '71ddee', 'C': '79b8ce', 'p': 'a26a83', 'P': 'bc84b5',
-       'm': '584b46', 'M': '8e7c73', 'h': 'ef914f', 'n': 'b8dce5', 'e': '4e484a'}
-
-
-def art(rows):
-    w = max(len(r) for r in rows)
-    im = Image.new('RGBA', (w, len(rows)), (0, 0, 0, 0))
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch in PAL:
-                im.putpixel((x, y), tuple(bytes.fromhex(PAL[ch])) + (255,))
-    return im
+# Their letters and colours are in coast_art.py.
 
 
 def recolor(im, table):
@@ -307,37 +298,8 @@ for name, (folder, sheet) in dict(chicken=('Chicken', 'SpriteSheetWhite'), chick
     for i in range(2):
         add(f'animal/{name}/{i}', im.crop((i * im.width // 2, 0, (i + 1) * im.width // 2, im.height)))
 
-# --- pack ---------------------------------------------------------------------------------------------------------
-# Transparent borders are trimmed; offsets are kept so sprites still line up. Every frame gets a 1 px extruded edge.
-SIZE, GAP = 1024, 2
-packed, x, y, shelf = {}, 1, 1, 0
-items = []
-for name, im in frames.items():
-    box = im.getchannel('A').getbbox() or (0, 0, 1, 1)
-    if name.startswith('tex/'):
-        box = (0, 0, im.width, im.height)
-    items.append((name, im.size, box, im.crop(box)))
-items.sort(key=lambda t: (-t[3].height, -t[3].width, t[0]))
-atlas = Image.new('RGBA', (SIZE, 2 * SIZE), (0, 0, 0, 0))
-bottom = 0
-for name, full, box, im in items:
-    w, h = im.size
-    if x + w + GAP > SIZE:
-        x, y, shelf = 1, y + shelf + GAP, 0
-    shelf = max(shelf, h)
-    assert y + h + 1 <= 2 * SIZE, 'atlas is full'
-    if w > 2:  # extrude
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            atlas.paste(im, (x + dx, y + dy))
-    atlas.paste(im, (x, y))
-    packed[name] = dict(frame=dict(x=x, y=y, w=w, h=h), rotated=False, trimmed=True,
-                        spriteSourceSize=dict(x=box[0], y=box[1], w=w, h=h), sourceSize=dict(w=full[0], h=full[1]))
-    x += w + GAP
-    bottom = max(bottom, y + h + 1)
-atlas = atlas.crop((0, 0, SIZE, bottom))
-atlas.save(os.path.join(OUT, 'atlas.png'), optimize=True)
-with open(os.path.join(OUT, 'atlas.json'), 'w', encoding='utf8') as f:
-    json.dump(dict(frames=dict(sorted(packed.items())), meta=dict(image='atlas.png', format='RGBA8888', size=dict(w=SIZE, h=bottom), scale='1')), f, separators=(',', ':'))
+coast(add)
+pack(frames, OUT)
 if not ATLAS_ONLY:
     os.makedirs(os.path.join(OUT, 'music'), exist_ok=True)
     os.makedirs(os.path.join(OUT, 'sfx'), exist_ok=True)
@@ -358,4 +320,3 @@ if not ATLAS_ONLY:
     for k, v in dict(level='LevelUp1', secret='Secret2', success='Success2', over='GameOver2').items():
         shutil.copyfile(os.path.join(SRC, 'Audio/Jingles', v + '.wav'), os.path.join(OUT, 'sfx', k + '.wav'))
     shutil.copyfile(os.path.join(SRC, 'LICENSE.txt'), os.path.join(OUT, 'LICENSE-ninja-adventure.txt'))
-print(len(frames), 'frames, atlas', atlas.size, os.path.getsize(os.path.join(OUT, 'atlas.png')) // 1024, 'KB')

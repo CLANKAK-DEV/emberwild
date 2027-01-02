@@ -1,5 +1,5 @@
 // Player progress, numbers, quests and saves. Pure data and functions: no Phaser, no DOM.
-import { BIOME_NAMES } from './worldgen.js';
+import { B, BIOME_NAMES } from './worldgen.js';
 
 export const SAVE_VERSION = 1;
 export const EMBERS = ['forest', 'snow', 'desert', 'swamp'];
@@ -21,6 +21,9 @@ export const ENEMIES = {
   imp: { name: 'Cinder Imp', ai: 'shoot', hp: 22, dmg: 4, speed: 50, xp: 22, coins: 8, sight: 145, shot: 'fire', shots: 3 },
   skull: { name: 'Hollow Skull', ai: 'charge', hp: 30, dmg: 5, speed: 52, xp: 26, coins: 10, sight: 145, burst: 235, fly: true },
   shade: { name: 'Nightshade', ai: 'swoop', hp: 13, dmg: 3, speed: 58, xp: 13, coins: 4, sight: 200, fly: true, burst: 165, night: true },
+  // The Sunken Coast, for a hero who has finished the story. guard: blows from the front slide off.
+  shellback: { name: 'Shellback', ai: 'charge', hp: 66, dmg: 5, speed: 40, xp: 34, coins: 12, sight: 120, burst: 190, guard: true },
+  octopus: { name: 'Storm Octopus', ai: 'surge', hp: 46, dmg: 4, speed: 46, xp: 32, coins: 11, sight: 140 },
 };
 
 export const BOSSES = {
@@ -29,19 +32,22 @@ export const BOSSES = {
   desert: { name: 'Sunblade Ronin', title: 'Guardian of the Sunscar', hp: 250, dmg: 4, speed: 60, radius: 15, gift: 'Ember Bolt', giftText: 'You can now throw fire: F, X on a gamepad, or the flame button.' },
   swamp: { name: 'Grandmother Croak', title: 'Guardian of the Mirefen', hp: 270, dmg: 4, speed: 50, radius: 14, gift: 'Living Flame', giftText: 'You slowly heal while out of combat.' },
   ash: { name: 'The Hollow King', title: 'He who swallowed the Hearth', hp: 1450, dmg: 5, speed: 62, radius: 17, gift: '', giftText: '' },
+  tide: { name: 'The Tide Queen', title: 'She who drank the coast', hp: 1550, dmg: 5, speed: 48, radius: 18, gift: 'Undertow', giftText: 'Your roll now carries you farther, and shallow water no longer slows you.' },
 };
 
 /** Guardians can be fought in any order, so each flame already won makes the next one tougher. */
 export function bossStats(id, emberCount) {
   const b = BOSSES[id];
-  if (id === 'ash') return { ...b, maxHp: b.hp };
+  if (id === 'ash' || id === 'tide') return { ...b, maxHp: b.hp };
   return { ...b, maxHp: Math.round(b.hp * (1 + 0.75 * emberCount)), dmg: b.dmg + (emberCount >= 2 ? 1 : 0) };
 }
 
 // Rematches: a beaten guardian can be called back at its shrine, stronger after each win up to REMATCH_MAX.
 // s.again keeps, for each guardian, n wins and the best time in seconds at the highest strength beaten.
 export const REMATCH_MAX = 5;
-export const canRematch = (s, id) => (id === 'ash' ? s.won : s.embers.includes(id));
+/** The King and the Tide Queen hold no flame of the four, so they are kept apart. */
+export const beaten = (s, id) => (id === 'ash' ? s.king : id === 'tide' ? s.tide : s.embers.includes(id));
+export const canRematch = (s, id) => (id === 'ash' ? s.won : beaten(s, id));
 export const rematchLevel = (s, id) => Math.min(REMATCH_MAX, (s.again[id]?.n || 0) + 1);
 export const rematchCoins = (level) => 25 + 15 * level;
 export function rematchStats(s, id, level) { const b = bossStats(id, s.embers.length); return { ...b, maxHp: Math.round(b.maxHp * (1 + 0.25 * level)), dmg: b.dmg + Math.ceil(level / 2) }; }
@@ -71,18 +77,19 @@ export const QUESTS = {
   horns: { name: 'Howls in the Whisperwood', giver: 'captain', kind: 'kill', target: 'beast', need: 6, text: 'Defeat Duskhorns in the western forest', reward: { coins: 90, xp: 60 } },
   petals: { name: 'Moonpetals', giver: 'herbalist', kind: 'item', target: 'petals', need: 6, text: 'Gather Moonpetals in the forest or swamp', reward: { potions: 3, pouch: 1, xp: 50 } },
   cat: { name: 'Where is Biscuit?', giver: 'child', kind: 'flag', target: 'cat', need: 1, text: "Find Pip's cat deep in the western forest", reward: { hearts: 1, xp: 40 } },
+  bottles: { name: 'Three Bottles', giver: 'sailor', kind: 'set', target: 'bottles', need: 3, after: true, text: "Find the lost crew's letters on the Sunken Coast", reward: { coins: 200, potions: 3, xp: 150 } },
 };
 
-/** Achievements. count gives [progress, needed] from the save alone, so older saves earn what they already did. found is the explored share, 0 to 100. */
+/** Achievements. Those with `after` stay out of sight until the ending. count gives [progress, needed] from the save alone, so older saves earn what they already did. found is the explored share, 0 to 100. */
 export const GOALS = [
   { id: 'fire', name: 'First Light', text: 'Kindle your first campfire', icon: 'p/fire/3', count: (s) => [s.fires.length - 1, 1] },
-  { id: 'fires', name: 'Every Flame', text: 'Kindle every campfire', icon: 'p/fire/3', count: (s, w) => [s.fires.length, w.fires.length] },
-  { id: 'lands', name: 'The Long Walk', text: 'Set foot in all six lands', icon: 'item/petal', count: (s) => [BIOME_NAMES.slice(1).filter((n) => s.met.includes('z:' + n.slice(0, 18))).length, 6] },
+  { id: 'fires', name: 'Every Flame', text: 'Kindle every campfire on the main island', icon: 'p/fire/3', count: (s, w) => [s.fires.filter((i) => i < w.main.fires).length, w.main.fires] },
+  { id: 'lands', name: 'The Long Walk', text: 'Set foot in all six lands', icon: 'item/petal', count: (s) => [BIOME_NAMES.slice(1, 7).filter((n) => s.met.includes('z:' + n.slice(0, 18))).length, 6] },
   { id: 'map', name: 'Cartographer', text: 'Explore 95% of the island', icon: 'item/petal', count: (s, w, found) => [found, 95] },
   { id: 'chests', name: 'Treasure Hunt', text: 'Open 20 chests', icon: 'item/coin/0', count: (s) => [s.chests.length, 20] },
-  { id: 'allchests', name: 'Nothing Left Behind', text: 'Open every chest', icon: 'item/coin/0', count: (s, w) => [s.chests.length, w.chests.length] },
+  { id: 'allchests', name: 'Nothing Left Behind', text: 'Open every chest on the main island', icon: 'item/coin/0', count: (s, w) => [s.chests.filter((i) => i < w.main.chests).length, w.main.chests] },
   { id: 'cat', name: "A Cat's Friend", text: 'Find Biscuit', icon: 'item/container', count: (s) => [s.quests.cat?.n || 0, 1] },
-  { id: 'quests', name: 'Kind Heart', text: 'Finish the three village tasks', icon: 'item/container', count: (s) => [Object.keys(QUESTS).filter((id) => s.quests[id]?.done).length, 3] },
+  { id: 'quests', name: 'Kind Heart', text: 'Finish the three village tasks', icon: 'item/container', count: (s) => [Object.keys(QUESTS).filter((id) => !QUESTS[id].after && s.quests[id]?.done).length, 3] },
   { id: 'kills', name: 'A Hundred Fights', text: 'Beat 100 foes', icon: 'item/sword', count: (s) => [s.kills, 100] },
   { id: 'level', name: 'The Flame Grows', text: 'Reach level 10', icon: 'item/potion', count: (s) => [s.level, 10] },
   { id: 'sword', name: "Bram's Masterpiece", text: 'Forge the Hearthsteel sword', icon: 'item/sword', count: (s) => [s.sword, SWORDS.length - 1] },
@@ -90,7 +97,11 @@ export const GOALS = [
   { id: 'flames', name: 'Four Flames', text: 'Win all four flames', icon: 'p/fire/3', count: (s) => [s.embers.length, EMBERS.length] },
   { id: 'clean', name: 'Not a Scratch', text: 'Beat a guardian without being hit', icon: 'item/sword', count: (s) => [s.clean ? 1 : 0, 1] },
   { id: 'won', name: 'Home at Last', text: 'Bring the fire back to the Great Hearth', icon: 'p/fire/3', count: (s) => [s.won ? 1 : 0, 1] },
+  { id: 'tide', after: true, name: 'The Tide Turns', text: 'Beat the Tide Queen', icon: 'item/sword', count: (s) => [s.tide ? 1 : 0, 1] },
+  { id: 'shore', after: true, name: 'What the Sea Kept', text: 'Open every chest on the Sunken Coast', icon: 'item/coin/0', count: (s, w) => [s.chests.filter((i) => i >= w.main.chests).length, w.chests.length - w.main.chests] },
+  { id: 'bottles', after: true, name: 'Letters Home', text: "Bring Old Brine his crew's letters", icon: 'item/container', count: (s) => [s.quests.bottles?.done ? 1 : 0, 1] },
 ];
+export const goalsFor = (s) => GOALS.filter((g) => !g.after || s.won || s.goals.includes(g.id));
 export function goalCount(g, s, world, found) { const [n, need] = g.count(s, world, found); return [Math.min(need, Math.max(0, n)), need]; }
 /** Records the goals just reached and returns them. A goal once won is kept. */
 export function newGoals(s, world, found) {
@@ -102,7 +113,7 @@ export function newGame(world) {
   return {
     v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
     potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
-    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, falls: {}, // clean: a guardian fell without landing a hit
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, falls: {}, tide: false, bottles: [], // clean: a guardian fell without landing a hit
   };
 }
 
@@ -110,7 +121,7 @@ export const maxHp = (s) => 4 * (5 + Math.floor((s.level - 1) / 2) + s.vessels);
 export const power = (s) => 3 + SWORDS[s.sword].power + Math.floor(s.level * 0.7);
 export const maxPotions = (s) => 3 + 2 * ((s.bought.pouch || 0) + (s.quests.petals?.done ? 1 : 0));
 export const xpToNext = (level) => 24 + 20 * (level - 1) + 5 * (level - 1) ** 2;
-export const hasGift = (s, id) => s.embers.includes(id);
+export const hasGift = (s, id) => beaten(s, id);
 
 /** One round at the very end, ±10% spread. roll and critRoll are 0..1. */
 export function damage(base, mult, roll, critRoll) {
@@ -137,7 +148,7 @@ export function drinkPotion(s) {
 }
 
 export const questState = (s, id) => (!s.quests[id] ? 'new' : s.quests[id].done ? 'done' : questCount(s, id) >= QUESTS[id].need ? 'ready' : 'active');
-export const questCount = (s, id) => (QUESTS[id].kind === 'item' ? s[QUESTS[id].target] : s.quests[id]?.n || 0);
+export const questCount = (s, id) => (QUESTS[id].kind === 'item' ? s[QUESTS[id].target] : QUESTS[id].kind === 'set' ? s[QUESTS[id].target].length : s.quests[id]?.n || 0);
 export function startQuest(s, id) { if (!s.quests[id]) s.quests[id] = { n: 0, done: false }; }
 
 /** Feeds a world event to active quests. Returns the ids that just became ready to hand in. */
@@ -229,17 +240,19 @@ export function parseSave(text, world) {
   if (Number.isFinite(raw.clock)) s.clock = ((raw.clock % 1) + 1) % 1;
   for (const it of SHOP) if (it.max && Number.isFinite(raw.bought?.[it.id])) s.bought[it.id] = Math.min(it.max, Math.max(0, Math.floor(raw.bought[it.id])));
   ids('embers', (e) => EMBERS.includes(e));
-  ids('fires', (i) => Number.isInteger(i) && i >= 0 && i < world.fires.length);
-  ids('chests', (i) => Number.isInteger(i) && i >= 0 && i < world.chests.length);
+  s.king = raw.king === true; s.won = s.king && raw.won === true; s.tide = s.won && raw.tide === true;
+  const open = s.won ? world : world.main, count = (list) => list.length ?? list; // the coast counts only once the flame is home
+  ids('fires', (i) => Number.isInteger(i) && i >= 0 && i < count(open.fires));
+  ids('chests', (i) => Number.isInteger(i) && i >= 0 && i < count(open.chests));
   ids('goals', (id) => GOALS.some((g) => g.id === id)); s.clean = raw.clean === true;
   ids('met', (m) => typeof m === 'string' && m.length < 24); s.met = s.met.slice(0, 64);
   if (!s.fires.includes(0)) s.fires.unshift(0);
   s.lastFire = s.fires.includes(raw.lastFire) ? raw.lastFire : 0;
   for (const id of Object.keys(QUESTS)) {
     const q = raw.quests?.[id];
-    if (q && typeof q === 'object') s.quests[id] = { n: Number.isFinite(q.n) ? Math.min(QUESTS[id].need, Math.max(0, Math.floor(q.n))) : 0, done: q.done === true };
+    if (q && typeof q === 'object' && (s.won || !QUESTS[id].after)) s.quests[id] = { n: Number.isFinite(q.n) ? Math.min(QUESTS[id].need, Math.max(0, Math.floor(q.n))) : 0, done: q.done === true };
   }
-  s.king = raw.king === true; s.won = s.king && raw.won === true;
+  if (s.quests.bottles) ids('bottles', (i) => Number.isInteger(i) && i >= 0 && i < world.bottles.length);
   for (const id of Object.keys(BOSSES)) {
     const fell = raw.falls?.[id]; if (Number.isFinite(fell) && fell >= 1) s.falls[id] = Math.min(999, Math.floor(fell));
     const q = canRematch(s, id) ? raw.again?.[id] : null, n = Number.isFinite(q?.n) ? Math.min(9999, Math.floor(q.n)) : 0;
@@ -251,7 +264,7 @@ export function parseSave(text, world) {
   // Only accept a position on open, reachable ground outside boss rooms. When scenery stands there now, use open
   // ground close by; otherwise wake at the last campfire.
   const px = Number.isFinite(raw.x) ? raw.x : -1, py = Number.isFinite(raw.y) ? raw.y : -1, tx = Math.floor(px / 16), ty = Math.floor(py / 16);
-  const ok = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && world.reach[y * 256 + x] && !world.shrines.some((q) => Math.hypot(q.x - x, q.y - y) < 16);
+  const ok = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && world.reach[y * 256 + x] && (s.won || world.biome[y * 256 + x] !== B.COAST) && !world.shrines.some((q) => Math.hypot(q.x - x, q.y - y) < 16);
   const f = world.fires[s.lastFire]; s.x = f.x * 16 + 8; s.y = (f.y + 2) * 16;
   if (ok(tx, ty)) { s.x = px; s.y = py; } else {
     let best = 6.5;

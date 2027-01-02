@@ -4,13 +4,15 @@ import { moveBox, clearLine, boxSweep, TILE } from './rules/motion.js';
 import { FieldCache } from './rules/flow.js';
 import { Buckets, mayAttack, spreadPush } from './rules/pack.js';
 import { ENEMIES, gainXp, questEvent, QUESTS } from './rules/state.js';
-import { dirOf } from './player.js';
+import { T } from './rules/tiles.js';
+import { angDiff, DIR, dirOf } from './player.js';
 
-const TAU = Math.PI * 2, TELL = { hop: 0.28, lunge: 0.44, charge: 0.62, spore: 0.5, shoot: 0.46, swoop: 0.36 };
-const HEAVY = new Set(['stomper', 'skull']);
-const NEAR = { hop: 62, lunge: 50, charge: 104, spore: 96, shoot: 128, swoop: 74 }; // how close each style starts an attack
+const TAU = Math.PI * 2, TELL = { hop: 0.28, lunge: 0.44, charge: 0.62, spore: 0.5, shoot: 0.46, swoop: 0.36, surge: 0.5 };
+const HEAVY = new Set(['stomper', 'skull', 'shellback']);
+const GUARD = 1.2, TURN = 0.4, TIP = 200; // a shell: half the angle it covers, seconds before it turns, and the push that tips it over
+const NEAR = { hop: 62, lunge: 50, charge: 104, spore: 96, shoot: 128, swoop: 74, surge: 124 }; // how close each style starts an attack
 const RING = { hop: 42, lunge: 36, charge: 72, swoop: 58 }; // where it waits for its turn
-const RANGED = new Set(['spore', 'shoot']), MEMORY = 6, LOOK = 2.2; // seconds: shortest search for a lost hero, then looking about
+const RANGED = new Set(['spore', 'shoot', 'surge']), MEMORY = 6, LOOK = 2.2; // seconds: shortest search for a lost hero, then looking about
 
 // Shared by every foe of one world: path maps and the buckets that keep them apart, refreshed once a frame.
 const packs = new WeakMap();
@@ -27,14 +29,14 @@ export class Foe {
     this.hp = this.maxHp = this.def.hp; this.dir = 0; this.mode = 'idle'; this.t = Math.random(); this.wait = 0.5 + Math.random(); this.vx = this.vy = this.kx = this.ky = 0; this.flash = 0; this.anim = Math.random() * 4; this.side = Math.random() < 0.5 ? 1 : -1; this.fade = 0; this.cool = 0.3 + Math.random() * 0.6;
     this.seen = false; this.sx = this.sy = 0; this.lost = 0; this.deaf = 0; // memory of the hero
     this.wp = { x: 0, y: 0 }; this.hasWp = false; this.navT = 0; this.gx = this.gy = 0; this.detour = 0; this.stuck = 0; // path following
-    this.waitSince = null; this.askFrame = 0; this.turnT = 0; this.faceT = 0; this.round = 0; this.patience = MEMORY; // group turns and smoothing
+    this.waitSince = null; this.askFrame = 0; this.turnT = 0; this.faceT = 0; this.want = -1; this.wantT = 0; this.round = 0; this.patience = MEMORY; // group turns and smoothing
     this.shadow = G.take('shadow').setOrigin(0.5); this.spr = G.take(`mon/${kind}/0/0`).setOrigin(0.5, 1);
   }
   get grid() { return this.def.fly ? this.G.flyGrid : this.G.grid; }
   set(mode, wait = 0) {
     if (mode !== 'tell' && mode !== 'act') this.release(); // only an announced or running attack holds a token
     if (mode === 'idle' || mode === 'home') { this.seen = false; this.waitSince = null; }
-    this.mode = mode; this.t = 0; this.wait = wait; this.navT = 0; this.hasWp = false;
+    this.want = -1; this.mode = mode; this.t = 0; this.wait = wait; this.navT = 0; this.hasWp = false;
   }
   release() { if (this.token) { this.token = false; this.G.tokens--; } }
 
@@ -74,19 +76,27 @@ export class Foe {
     if (RANGED.has(D.ai)) return !G.shotWall || boxSweep(G.shotWall, this.x, this.y - 2, P.x, P.y - 2, 1, 1); // shots fly 2 px above the ground line
     return boxSweep(this.grid, this.x, this.y, P.x, P.y, this.hw, this.hh, Math.min(10, d));
   }
+  /** On its back after a charge, with nothing to hide behind. */
+  get tipped() { return !!this.def.guard && this.mode === 'rest'; }
+  /** Does the shell stop a blow that travels in direction a? */
+  guards(a) { return !!this.def.guard && !this.tipped && angDiff(a + Math.PI, Math.atan2(DIR[this.dir][1], DIR[this.dir][0])) < GUARD; }
   /** Turns the sprite, without flickering when the heading sits near a diagonal or changes for a moment. */
   face(x, y) {
     if (this.faceT > 0 || Math.hypot(x, y) < 8) return;
-    const d = dirOf(x, y, this.dir); if (d === this.dir) return;
+    const d = dirOf(x, y, this.dir); if (d === this.dir) { this.want = -1; return; }
     const wasSide = this.dir >= 2;
     if (d >= 2 !== wasSide && (wasSide ? Math.abs(y) < Math.abs(x) * 1.35 : Math.abs(x) < Math.abs(y) * 1.35)) return;
+    if (this.def.guard) { // a heavy shell turns late, so a quick hero gets round it
+      if (this.want !== d) { this.want = d; this.wantT = 0; }
+      if (this.wantT < TURN) return; this.want = -1;
+    }
     this.dir = d; this.faceT = 0.18;
   }
 
   update(dt) {
     const G = this.G, P = G.player, D = this.def, dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx);
     this.t += dt; this.anim += dt * 6; this.flash = Math.max(0, this.flash - dt); this.fade = Math.min(1, this.fade + dt * 3); this.cool = Math.max(0, this.cool - dt);
-    this.deaf = Math.max(0, this.deaf - dt); this.detour = Math.max(0, this.detour - dt); this.turnT = Math.max(0, this.turnT - dt); this.round = Math.max(0, this.round - dt); this.faceT = Math.max(0, this.faceT - dt);
+    this.deaf = Math.max(0, this.deaf - dt); this.detour = Math.max(0, this.detour - dt); this.turnT = Math.max(0, this.turnT - dt); this.round = Math.max(0, this.round - dt); this.faceT = Math.max(0, this.faceT - dt); this.wantT += dt;
     const pack = packOf(G);
     const kd = Math.exp(-dt * 8); this.kx *= kd; this.ky *= kd;
     let tx = 0, ty = 0, grip = 9; const go = (ang, v) => { tx = Math.cos(ang) * v; ty = Math.sin(ang) * v; };
@@ -120,7 +130,7 @@ export class Foe {
           else go(this.path(this.sx, this.sy, dt), D.speed * pace);
           break;
         }
-        const ready = this.cool <= 0 && d < NEAR[D.ai] && this.lineOfAttack(P, d);
+        const ready = this.cool <= 0 && d < NEAR[D.ai] && (!D.guard || dirOf(dx, dy, this.dir) === this.dir) && this.lineOfAttack(P, d);
         if (ready) {
           let turn = D.ai === 'hop';
           if (!turn) { this.waitSince ??= G.time0; this.askFrame = pack.frame; turn = mayAttack(this, G.enemies, pack.frame, 2 - G.tokens); if (turn) { this.token = true; G.tokens++; this.waitSince = null; } }
@@ -153,12 +163,12 @@ export class Foe {
         } else go(a + Math.sin(this.anim * 0.4 + this.side) * 0.35, D.speed * pace);
         break;
       }
-      case 'tell': grip = 14; if (this.t < TELL[D.ai] * 0.6) this.aim = a; if (this.t > TELL[D.ai]) { this.mode = 'act'; this.t = 0; this.begin(d); } break;
+      case 'tell': grip = 14; if (this.t < TELL[D.ai] * 0.6 && (!D.guard || dirOf(dx, dy, this.dir) === this.dir)) this.aim = a; if (this.t > TELL[D.ai]) { this.mode = 'act'; this.t = 0; this.begin(d); } break;
       case 'act': {
-        const len = { hop: 0.42, lunge: 0.32, charge: 0.85, spore: 0.2, shoot: 0.2, swoop: 0.62 }[D.ai]; grip = 40;
+        const len = { hop: 0.42, lunge: 0.32, charge: 0.85, spore: 0.2, shoot: 0.2, swoop: 0.62, surge: 0.2 }[D.ai]; grip = 40;
         if (D.ai === 'hop') { go(this.aim, D.speed * 1.5); this.z = Math.sin(Math.min(1, this.t / len) * Math.PI) * 13; } else if (D.burst) go(this.aim, D.burst * (D.ai === 'swoop' ? 1 : 1 - (this.t / len) * 0.3));
         if (D.burst || D.ai === 'hop') if (d < 14 && this.z < 12 && !this.touched && P.hurt(D.dmg, this.x, this.y)) this.touched = true;
-        if (this.t > len) { this.z = 0; this.rest(D.ai === 'charge' ? 0.9 : 0.5); }
+        if (this.t > len) { this.z = 0; this.rest(D.guard ? 1.5 : D.ai === 'surge' ? 1.1 : D.ai === 'charge' ? 0.9 : 0.5); }
         break;
       }
       case 'rest': if (this.t > this.wait) this.set('hunt'); break;
@@ -187,22 +197,35 @@ export class Foe {
     else if (look && this.mode === 'hunt') this.face(dx, dy);
     else if (this.mode !== 'hit' && this.mode !== 'rest' && this.mode !== 'look' && (tx || ty)) this.face(this.vx, this.vy);
   }
-  rest(t) { this.release(); this.set('rest', t); this.cool = 0.7 + Math.random() * 0.9; this.stun = false; }
+  rest(t) { this.release(); this.set('rest', t); this.cool = (this.def.ai === 'surge' ? 2.1 : 0.7) + Math.random() * 0.9; this.stun = false; }
   begin() {
     const G = this.G, D = this.def, x = this.x, y = this.y - 6; this.touched = false;
     if (D.ai === 'hop') G.sound.play('hop', { vol: 0.4 });
     else if (D.ai === 'spore') { for (const o of [-0.4, 0, 0.4]) G.shoot({ kind: D.shot, x, y, a: this.aim + o, speed: 82, dmg: D.dmg, life: 1.9 }); G.sound.play('shoot', { vol: 0.5 }); }
     else if (D.ai === 'shoot') { const n = D.shots; for (let i = 0; i < n; i++) G.shoot({ kind: D.shot, x, y, a: this.aim + (i - (n - 1) / 2) * 0.3, speed: 118, dmg: D.dmg, life: 1.9 }); G.sound.play('shoot', { vol: 0.5, rate: 1.1 }); }
-    else G.sound.play('roll', { vol: 0.5, rate: 0.75 });
+    else if (D.ai === 'surge') { // the ground under the hero is marked, then stays charged for a while
+      const P = G.player, px = P.x, py = P.y, r = G.world?.terrain[(py >> 4) * 256 + (px >> 4)] === T.SHOAL ? 30 : 20;
+      G.fx.play('spark', x, y - 8, { fps: 16 }); G.sound.play('magic', { vol: 0.45, rate: 1.5 });
+      G.fx.zone(px, py, r, 0.75, () => { G.fx.pool(px, py, r, 3, D.dmg); G.teach?.('surge'); });
+    } else G.sound.play('roll', { vol: 0.5, rate: 0.75 });
   }
-  hurt(n, a, push) {
-    if (this.gone) return false; const G = this.G; this.hp -= n; this.flash = 0.09; const w = HEAVY.has(this.kind) ? 0.45 : 1; this.kx = Math.cos(a) * push * w * 1.35; this.ky = Math.sin(a) * push * w * 1.35;
+  hurt(n, a, push, ground = a) {
+    if (this.gone) return false; const G = this.G;
+    if (push < TIP && this.guards(ground)) { // the blow slides off, but it is noticed
+      G.sound.play('stone', { vol: 0.5, rate: 1.7, gap: 0.05 }); G.fx.play('cut', this.x - Math.cos(a) * 7, this.y - 6 - Math.sin(a) * 5, { fps: 24 }); G.fx.burst('px', this.x - Math.cos(a) * 7, this.y - 4, 3, { speed: 70, life: 0.25, tint: 0xffe08a }); G.teach?.('shell');
+      this.alarm(); if (this.mode === 'idle' || this.mode === 'home' || this.mode === 'look') this.set('hunt'); return false;
+    }
+    this.hp -= n; this.flash = 0.09; const w = HEAVY.has(this.kind) ? 0.45 : 1; this.kx = Math.cos(a) * push * w * 1.35; this.ky = Math.sin(a) * push * w * 1.35;
     if (this.hp <= 0) { this.die(a); return true; }
     this.sore = 2; // no healing for a moment after a hit
     if (!HEAVY.has(this.kind) || this.mode === 'idle' || this.mode === 'home' || this.mode === 'look') { this.z = 0; this.release(); this.set('hit', 0.2); this.cool = Math.max(this.cool, 0.25); }
-    if (G.player && !G.player.dead) this.notice(G.player); // it felt where the blow came from
-    for (const o of G.enemies) if (o.camp === this.camp && (o.mode === 'idle' || o.mode === 'look') && o.camp) { o.set('hunt'); o.seen = false; }
-    return true;
+    if (this.def.guard && push >= TIP) this.rest(1.5);
+    this.alarm(); return true;
+  }
+  /** A blow tells it, and its camp, where the hero is. */
+  alarm() {
+    const G = this.G; if (G.player && !G.player.dead) this.notice(G.player);
+    for (const o of G.enemies) if (o.camp === this.camp && (o.mode === 'idle' || o.mode === 'look') && o.camp && o !== this) { o.set('hunt'); o.seen = false; }
   }
   die() {
     const G = this.G, s = G.state, D = this.def; this.gone = true; this.release(); s.kills++;
@@ -215,7 +238,7 @@ export class Foe {
   draw() {
     const G = this.G, s = this.spr, tell = this.mode === 'tell', shake = tell ? Math.round(Math.sin(this.t * 60)) : 0, fly = this.def.fly ? 5 + Math.sin(this.anim * 0.7) * 2 : 0;
     G.frame(s, `mon/${this.kind}/${this.dir}/${this.mode === 'tell' || this.mode === 'rest' ? 0 : Math.floor(this.anim) % 4}`);
-    s.setAlpha(this.fade * (this.def.night ? 0.85 : 1)); G.tintFlash(s, this.flash > 0 && G.settings.flash, tell && Math.floor(this.t * 14) % 2 ? 0xff8a70 : 0xffffff);
+    s.setFlipY(this.tipped).setAlpha(this.fade * (this.def.night ? 0.85 : 1)); G.tintFlash(s, this.flash > 0 && G.settings.flash, tell && Math.floor(this.t * 14) % 2 ? 0xff8a70 : 0xffffff);
     G.place(s, this.x + shake, this.y + 4 - this.z - fly, this.y); this.shadow.setAlpha(0.35 * this.fade); G.place(this.shadow, this.x, this.y + 3, -700);
   }
   remove() { this.release(); this.G.give(this.spr); this.G.give(this.shadow); }

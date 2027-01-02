@@ -1,6 +1,18 @@
-# Emberwild: status on 2027-01-01
+# Emberwild: status on 2027-01-02
 
-Version 1.7 is complete and playable. Start it with `play.bat`.
+Version 1.8 is complete and playable. Start it with `play.bat`.
+
+## New in 1.8: the Sunken Coast
+- A new land that opens after the ending: pier, beaches, shallow water, palms, a shipwreck, 2 campfires, 5 chests. The plan is in
+  [SUNKEN-COAST.md](SUNKEN-COAST.md). The old island, its numbered places and older saves are unchanged, and a test checks that.
+- Checked in a real browser: the closed pier, the real ending, crossing the pier with real keys, a fire, a chest, travel, a
+  reload, and a small simulated phone in French. 148 of 148 tests pass.
+- Part 2 adds two creatures: the Shellback, whose shell stops blows from the front, and the Storm Octopus, which leaves charged
+  water. Checked with real sword blows in the browser. Not checked: how hard they feel to players.
+- Part 3 adds the Tide Queen and her waves, her gift (Undertow), rematches, three achievements, and Old Brine's three bottles.
+  Checked in a real browser: a wave hits, a real roll passes through it, the gap is safe, the win survives a reload, a rematch,
+  the whole bottle task, and a small simulated phone in French.
+- Not checked: a real phone, and how hard the Tide Queen feels to a person. The coast still borrows the title track.
 
 ## New in 1.7: easy mode
 - **Difficulty** in Settings: Normal or Easy. On Easy, hits hurt about half as much. Players can change it at any time.

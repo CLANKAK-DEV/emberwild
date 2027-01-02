@@ -7,7 +7,7 @@ import { sim, open, U } from './foesim.mjs';
 
 const dist = (G, e) => Math.hypot(G.player.x - e.x, G.player.y - e.y);
 const inWall = (e) => !boxFree(e.grid.solid, e.grid.w, e.grid.h, e.x, e.y, e.hw, e.hh);
-const ALL = ['slime', 'beast', 'stomper', 'mushling', 'kappa', 'bat'];
+const ALL = ['slime', 'beast', 'stomper', 'mushling', 'kappa', 'bat', 'shellback', 'octopus'];
 
 test('a foe gets round a U-shaped wall to the hero', () => {
   for (const kind of ['slime', 'beast', 'stomper']) {

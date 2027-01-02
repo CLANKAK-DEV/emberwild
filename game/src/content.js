@@ -38,7 +38,7 @@ export const TALK = {
       tr('Go west, north, east or south, in any order you like. I have marked the shrines on your map.'),
       tr('Light every campfire you find. Fire remembers fire: you can rest there, and step from one to another.'),
     ], () => { s.met.push('elder'); G.ui.toast(tr('Shrines marked on the map'), 'p/fire/3'); G.hintText(G.input.say(tr('Tab opens the map'), tr('View opens the map'), tr('Tap the small map to open it'))); G.save(); });
-    if (s.won) return say([tr('Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.'), tr('The guardians still walk in their shrines, and the Hollow King in his. Stand in the middle and call, if you want a good fight.')]);
+    if (s.won) return say([tr('Listen to that crackle. I had forgotten how loud it was. Thank you, ember-bearer.'), tr('The guardians still walk in their shrines, and the Hollow King in his. Stand in the middle and call, if you want a good fight.'), s.tide ? tr('And the sea is gentle again. The gulls came back this morning. I think I have you to thank for that, too.') : tr('And the sea has drawn back in the south-east, where the desert meets the marsh. There is an old pier, and a coast nobody living has walked on.')]);
     if (s.king) return say(tr('You carry the whole Hearth inside you! Quickly, touch the Great Hearth and give it back.'));
     if (s.embers.length === 4) return say([tr('All four flames. I never thought I would live to see it.'), tr('The gate in the Ashlands is open. The road runs north, then east. Bring tonics, and a good blade.')]);
     if (!s.embers.length) return say([tr`The nearest shrine lies in ${tr(FLAMES.forest)}.`, tr('If a guardian is too strong, come back later. Grow. Light fires. Ask Bram about your sword.')]);
@@ -81,14 +81,26 @@ export const TALK = {
     offer: [tr('Without the Hearth my remedies will not brew. Moonpetals might do it: small blue crystals that glow at night.'), tr('They grow in the Whisperwood and the Mirefen. Bring me six and I will fill your pouch.')],
     wait: tr('Moonpetals glow blue. Look at night, if you dare.'), done: tr('Oh, they are still singing! Here. A better pouch, and tonics to put in it.'), after: G.input.say(tr('Drink a tonic with R before you are desperate, not after.'), tr('Drink a tonic before you are desperate, not after.'), tr('Drink a tonic before you are desperate, not after.')),
   }),
+  sailor: (G) => quest(G, 'bottles', 'sailor', tr('Old Brine'), {
+    offer: [tr('Oh! A warm one. Do not mind the bones. I was the cook.'), tr('The night she sank us, my crew threw three bottles into the sea. Letters. They must have washed up on this coast.'), tr('Would you bring them to me? I would go myself, but my knees are somewhere else.')],
+    wait: tr('Three bottles of green glass. The tide leaves such things near the water.'), done: tr('They liked the soup? They LIKED the SOUP! Here, take our coins. We have no use for them down there.'),
+    after: G.state.tide ? tr('So quiet without her. I might make soup.') : tr('She sits in the drowned court. Her waves always leave a gap. Run for it, or roll straight through.'),
+  }),
   child: (G) => quest(G, 'cat', 'child', 'Pip', {
     offer: [tr('Have you seen Biscuit? He is orange and round and he is my best friend.'), tr('He ran into the big forest when the fire went out. Really far in, west and a little north of here. Please find him!')],
     wait: tr('Biscuit likes quiet places. West, then a little north, deep in the trees!'), done: tr('BISCUIT! You found him! Mama says this belongs to a hero. That is you!'), after: tr('Biscuit says thank you. He says it in cat.'),
   }),
 };
 
+/** In the order they are found, whichever bottle comes first. */
+export const LETTERS = [
+  'Day 3. The fish swim the other way now, all of them. The captain laughed. I did not.',
+  'Day 9. She rose with the tide, red as a sunset. We threw her our bread, our rope, our anchor. She wanted the coast.',
+  'If you find this, tell Brine we liked the soup. We never said it, and that is a silly thing to take to the bottom of the sea.',
+];
+
 export function objective(s) {
-  if (s.won) return tr('The Hearth burns. Explore freely.');
+  if (s.won) return !s.met.includes('z:The Sunken Coast') ? tr('Follow the old pier in the south-east') : s.tide ? tr('The Hearth burns. Explore freely.') : tr('Face the Tide Queen in the Drowned Court');
   if (!s.met.includes('elder')) return tr('Speak with Elder\u00a0Maren');
   if (s.king) return tr('Carry the flame home to the Great Hearth');
   if (s.embers.length === 4) return tr('Face the Hollow King in the Ashlands');

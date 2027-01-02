@@ -72,7 +72,7 @@ test('scenery moves no saved place', () => {
   const w = generate(DEFAULT_SEED);
   const places = [w.fires, w.chests, w.camps, w.shrines, w.houses, w.gate, w.gateTiles, w.npcs, w.cat, w.ruins];
   const keys = ['fires', 'chests', 'camps', 'shrines', 'houses', 'gate', 'gateTiles', 'npcs', 'cat', 'ruins'];
-  const json = JSON.stringify(Object.fromEntries(keys.map((k, i) => [k, places[i]])));
+  const json = JSON.stringify(Object.fromEntries(keys.map((k, i) => [k, w.main[k] ? places[i].slice(0, w.main[k]) : places[i]]))); // the coast adds its own at the end
   assert.equal(createHash('sha1').update(json).digest('hex'), '010d7d6c592e3807c2731af7bc9a0d2dc06362cb');
 });
 

@@ -3,9 +3,9 @@ export const W = 256, H = 256;
 
 export const T = {
   DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, FOREST: 4, DESERT: 5, SNOW: 6, SWAMP: 7,
-  PATH: 8, CLIFF: 9, STONE: 10, BRIDGE: 11, ASH: 12, MURK: 13, ICE: 14, LAVA: 15,
+  PATH: 8, CLIFF: 9, STONE: 10, BRIDGE: 11, ASH: 12, MURK: 13, ICE: 14, LAVA: 15, SHOAL: 16,
 };
-export const B = { SEA: 0, MEADOW: 1, FOREST: 2, SNOW: 3, DESERT: 4, SWAMP: 5, ASH: 6 };
+export const B = { SEA: 0, MEADOW: 1, FOREST: 2, SNOW: 3, DESERT: 4, SWAMP: 5, ASH: 6, COAST: 7 };
 
 // Props occupy one tile. `solid` blocks walking, `cut` can be broken by the sword.
 export const PROPS = [

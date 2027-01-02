@@ -7,18 +7,19 @@ import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
-import { BOSSES, CELLS, EMBERS, FILE_MAX, GOALS, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, heal, maxHp, maxPotions, newGame, newGoals, offerEasy, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
+import { beaten, BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, goalsFor, heal, maxHp, maxPotions, newGame, newGoals, offerEasy, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
 import { CHUNK, SIZE, paintMap } from '../terrain.js';
 import { Fx } from '../fx.js';
 import { Player } from '../player.js';
 import { Foe } from '../foes.js';
 import { Boss } from '../bosses.js';
 import { Sky } from '../sky.js';
-import { TALK, INTRO, ENDING, CREDITS, objective } from '../content.js';
+import { TALK, INTRO, ENDING, CREDITS, LETTERS, objective } from '../content.js';
 
 const SAVE = 'emberwild.save', KEEP = 48, NC = W / CHUNK, FILL = Phaser.TintModes.FILL, MUL = Phaser.TintModes.MULTIPLY;
-const TRACK = { [B.MEADOW]: 'meadow', [B.FOREST]: 'forest', [B.SNOW]: 'snow', [B.DESERT]: 'desert', [B.SWAMP]: 'swamp', [B.ASH]: 'ash' };
-const DISC = { red: [226, 56, 77], dark: [20, 27, 27] };
+const TRACK = { [B.MEADOW]: 'meadow', [B.FOREST]: 'forest', [B.SNOW]: 'snow', [B.DESERT]: 'desert', [B.SWAMP]: 'swamp', [B.ASH]: 'ash', [B.COAST]: 'title' };
+const SHORE = 'z:' + BIOME_NAMES[B.COAST].slice(0, 18); // in state.met once the hero has been there
+const DISC = { red: [226, 56, 77], dark: [20, 27, 27], charge: [126, 72, 214] };
 const tileXY = (q) => ({ x: q.x * 16 + 8, y: q.y * 16 + 8 });
 
 export class World extends Phaser.Scene {
@@ -40,7 +41,7 @@ export class World extends Phaser.Scene {
     this.scenery = new Map(); // landmark pieces, by the chunk their foot stands in
     this.built = new Set(); for (const m of w.landmarks) for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) this.built.add(idx(x, y));
     for (const m of w.landmarks) for (const q of m.pieces) { const k = ((q.ty / CHUNK) | 0) * NC + ((q.tx / CHUNK) | 0); if (!this.scenery.has(k)) this.scenery.set(k, []); this.scenery.get(k).push(q); }
-    const land = new Uint8Array(CELLS * CELLS); for (let i = 0; i < W * H; i++) if (w.reach[i]) land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1;
+    const land = new Uint8Array(CELLS * CELLS); for (let i = 0; i < W * H; i++) if (w.reach[i] && w.biome[i] !== B.COAST) land[(((i / W) | 0) >> 2) * CELLS + ((i % W) >> 2)] = 1;
     this.land = land; this.landCells = land.reduce((a, b) => a + b, 0);
     this.state = newGame(w); this.explored = decodeExplored(''); this.saved = this.readSave();
     // Phaser sorts with its own merge sort. The browser's sort is stable too, and far quicker on a list that is almost in order.
@@ -64,7 +65,7 @@ export class World extends Phaser.Scene {
   }
 
   // --- sprites ----------------------------------------------------------------------------------------------------
-  take(name) { const s = this.pool.pop() || this.add.image(0, 0, 'a', name); s.tc = undefined; s.setVisible(true).setAlpha(1).setScale(1).setRotation(0).setFlipX(false); this.tint(s, 0xffffff, MUL); this.frame(s, name); return s.setOrigin(0.5); }
+  take(name) { const s = this.pool.pop() || this.add.image(0, 0, 'a', name); s.tc = undefined; s.setVisible(true).setAlpha(1).setScale(1).setRotation(0).setFlipX(false).setFlipY(false); this.tint(s, 0xffffff, MUL); this.frame(s, name); return s.setOrigin(0.5); }
   give(s) { if (!s) return; s.setVisible(false); (s.disc ? this.discs : this.pool).push(s); }
   frame(s, name) { if (s.fname !== name) { s.fname = name; s.setFrame(name); } }
   tint(s, c, mode) { if (s.tc !== c || s.tm !== mode) { s.tc = c; s.tm = mode; s.setTint(c).setTintMode(mode); } }
@@ -94,12 +95,15 @@ export class World extends Phaser.Scene {
     this.fires = w.fires.map((f) => { const p = tileXY(f), n = f.id === 0 ? 5 : 3; return { ...p, id: f.id, base: put(f.id === 0 ? 'hearth/0' : 'camp/0', p.x, p.y + 12, 1, p.y), flames: Array.from({ length: n }, (_, i) => put('p/fire/2', p.x + (i - (n - 1) / 2) * 4, p.y + 4 - (i % 2) * 3, 1, p.y + 1 + (i % 2))) }; });
     this.chestSpr = w.chests.map((c) => put(c.rich ? 'bigchest/0' : 'chest/0', c.x * 16 + 8, c.y * 16 + 16));
     this.folk = w.npcs.map((q) => ({ ...q, ...tileXY(q), dir: 0, sh: put('shadow', q.x * 16 + 8, q.y * 16 + 14, 0.5, -700).setAlpha(0.35), s: put(`npc/${q.id}/0/0`, q.x * 16 + 8, q.y * 16 + 15), mark: put('ui/talk/0', q.x * 16 + 8, q.y * 16 - 2, 1, 4500) }));
+    this.bottles = w.bottles.map((q, i) => ({ ...tileXY(q), i, s: put('coast/bottle', q.x * 16 + 8, q.y * 16 + 13) }));
     this.cat = { ...tileXY(w.cat), s: put('cat/0', w.cat.x * 16 + 8, w.cat.y * 16 + 14) };
+    this.pierSpr = w.pierTiles.map((i, k) => put(`coast/jam/${k}`, (i % W) * 16 + 8, ((i / W) | 0) * 16 + 17));
     this.gateSpr = w.gateTiles.map((i) => put('spire/1', (i % W) * 16 + 8, ((i / W) | 0) * 16 + 16));
   }
   refresh() {
     const s = this.state, w = this.world; s.chests && this.chestSpr.forEach((c, i) => c.setFrame(`${w.chests[i].rich ? 'bigchest' : 'chest'}/${s.chests.includes(i) ? 1 : 0}`));
-    const open = s.embers.length === 4; for (const i of w.gateTiles) { w.solid[i] = open ? 0 : 1; this.shotWall.solid[i] = this.flyGrid.solid[i] = open ? 0 : 1; } this.gateSpr.forEach((g) => g.setVisible(!open));
+    const gate = (tiles, sprites, open) => { for (const i of tiles) w.solid[i] = this.shotWall.solid[i] = this.flyGrid.solid[i] = open ? 0 : 1; for (const g of sprites) g.setVisible(!open); };
+    gate(w.gateTiles, this.gateSpr, s.embers.length === 4); gate(w.pierTiles, this.pierSpr, s.won);
     const q = questState(s, 'cat'); this.cat.at = q === 'done' ? { x: 120 * 16, y: 145 * 16 } : this.cat; this.cat.hide = q === 'ready';
   }
 
@@ -274,7 +278,7 @@ export class World extends Phaser.Scene {
     const ui = this.ui, s = this.state, quests = Object.keys(QUESTS).filter((id) => ['active', 'ready'].includes(questState(s, id))); this.save();
     const mins = Math.floor(s.playtime / 60);
     ui.menu({ title: tr`Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${tr(QUESTS[id].name)} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : tr('The game saves on its own, and at every campfire.'), width: 210,
-      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Achievements'), right: `${s.goals.length}/${GOALS.length}`, pick: () => this.goalsMenu(() => this.pauseMenu()) }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Achievements'), right: `${s.goals.length}/${goalsFor(s).length}`, pick: () => this.goalsMenu(() => this.pauseMenu()) }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
   }
   /** How much of the island has been seen, 0 to 100. */
   found() { return Math.min(100, Math.round((this.explored.reduce((q, v, i) => q + (v & this.land[i]), 0) / this.landCells) * 100)); }
@@ -285,8 +289,8 @@ export class World extends Phaser.Scene {
     this.sound.play('success', { vol: 0.6 }); this.save();
   }
   goalsMenu(back) {
-    const s = this.state, found = this.found();
-    this.ui.menu({ title: tr`Achievements   ${s.goals.length}/${GOALS.length}`, width: 236, note: ' ', items: [...GOALS.map((g) => {
+    const s = this.state, found = this.found(), goals = goalsFor(s);
+    this.ui.menu({ title: tr`Achievements   ${s.goals.length}/${goals.length}`, width: 236, note: ' ', items: [...goals.map((g) => {
       const done = s.goals.includes(g.id), [n, need] = goalCount(g, s, this.world, found);
       return { label: tr(g.name), icon: g.icon, right: done ? tr('Won') : g.id === 'map' ? `${n}%` : `${n}/${need}`, note: tr(g.text), info: true, soft: !done };
     }), { label: tr('Back'), note: tr('Achievements are saved with your adventure.'), pick: back }], back });
@@ -316,11 +320,16 @@ export class World extends Phaser.Scene {
     const touch = [row(tr('Move'), tr('Left thumb')), row(tr('Sword'), tr('Sword button')), row(tr('Roll'), tr('Arrows button')), row(tr('Talk, open, rest'), tr('Speech button')), row(tr('Tonic'), tr('Bottle button')), row(tr('Fire bolt (desert gift)'), tr('Flame button')), row(tr('Map'), tr('Tap the small map'))];
     this.ui.menu({ title: tr('Controls'), width: 260, clear: !this.started, y: this.started ? undefined : this.ui.h * 0.4, items: this.input.usingTouch ? touch : [row(tr('Move'), tr('WASD / arrows / stick')), row(tr('Sword'), tr('Space / click / A')), row(tr('Roll'), tr('Shift / right click / B')), row(tr('Talk, open, rest'), 'E / Y'), row(tr('Tonic'), 'R / LB'), row(tr('Fire bolt (desert gift)'), 'F / X'), row(tr('Map'), tr('Tab / View')), row(tr('Pause'), tr('Esc / Menu'))], back });
   }
+  /** A tip the first time something new happens; remembered in the save. */
+  teach(what) {
+    const tag = `tip:${what}`, s = this.state; if (this.hint || this.boss?.awake || s.met.includes(tag)) return; s.met.push(tag); // another tip is up, or a guardian fight hides them: wait for the next time
+    this.hintText({ shell: tr('Its shell stops blows. Get behind it, or wait until it tips over'), surge: tr('Charged water dries after a moment. In the shallows it spreads wider') }[what], 6);
+  }
   hintText(text, t = 3) { this.hint = { text, t }; }
   objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${tr(QUESTS[q].name)} ${questState(s, q) === 'ready' ? tr('- return!') : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
   target() {
-    const s = this.state, w = this.world; if (s.won) return null; if (!s.met.includes('elder')) return w.npcs[0]; if (s.king) return w.fires[0]; if (s.embers.length === 4) return w.shrines[4];
-    let best = null, bd = 1e9; for (const q of w.shrines) if (q.id !== 'ash' && !s.embers.includes(q.id)) { const d = Math.hypot(q.x * 16 - s.x, q.y * 16 - s.y); if (d < bd) { bd = d; best = q; } } return best;
+    const s = this.state, w = this.world; if (s.won) return !s.met.includes(SHORE) ? w.pier : s.tide ? null : w.shrines[5]; if (!s.met.includes('elder')) return w.npcs[0]; if (s.king) return w.fires[0]; if (s.embers.length === 4) return w.shrines[4];
+    let best = null, bd = 1e9; for (const q of w.shrines) if (EMBERS.includes(q.id) && !s.embers.includes(q.id)) { const d = Math.hypot(q.x * 16 - s.x, q.y * 16 - s.y); if (d < bd) { bd = d; best = q; } } return best;
   }
 
   levelUp() { const s = this.state; this.ui.title(tr`Level ${s.level}`, s.level % 2 ? tr('One more heart, and a stronger arm') : tr('Your arm grows stronger')); this.sound.play('level'); this.fx.play('aura', 0, -4, { follow: this.player, fps: 9 }); this.fx.play('ringo', 0, -6, { follow: this.player, fps: 9 }); }
@@ -338,20 +347,20 @@ export class World extends Phaser.Scene {
   secure(id) {
     const s = this.state, b = this.boss;
     if (b?.level) { if (b.clean) s.clean = true; b.won = winRematch(s, id, b.level, b.time); this.save(); return; }
-    if (id === 'ash' ? s.king : s.embers.includes(id)) return;
-    if (id === 'ash') s.king = true; else s.embers.push(id);
+    if (beaten(s, id)) return;
+    if (id === 'ash') s.king = true; else if (id === 'tide') s.tide = true; else s.embers.push(id);
     if (b?.clean) s.clean = true;
-    this.wonLevels = gainXp(s, id === 'ash' ? 400 : 60 + 45 * s.embers.length); this.save();
+    this.wonLevels = gainXp(s, id === 'ash' || id === 'tide' ? 400 : 60 + 45 * s.embers.length); this.save();
   }
   bossDown(id, at) {
     const s = this.state, P = this.player, D = BOSSES[id]; this.boss = this.recall = null; this.hush = 4; // no rematch offer until the win has been shown
     if (at.level) return this.rematchDown(D, at);
     this.secure(id); heal(s, 999); P.hold('p/fire/3', 2.6); this.sound.play('power'); this.fx.play('ringo', P.x, P.y - 12, { fps: 8 }); this.fx.play('spark', at.x, at.y - 10, { fps: 12 });
     const ups = this.wonLevels; this.wonLevels = 0; this.refresh(); this.save();
-    this.ui.title(id === 'ash' ? tr('The Hollow King has fallen') : tr`${tr(D.gift)} won`, id === 'ash' ? tr('The Hearth fire is yours to carry') : tr('A flame joins your ember'));
+    this.ui.title(id === 'ash' ? tr('The Hollow King has fallen') : tr`${tr(D.gift)} won`, id === 'ash' ? tr('The Hearth fire is yours to carry') : id === 'tide' ? tr('The sea lets go of the coast') : tr('A flame joins your ember'));
     this.later(2.8, () => {
       if (ups) this.levelUp(ups);
-      this.ui.dialog('hero', id === 'ash' ? tr('The whole flame') : tr(D.gift), id === 'ash' ? [tr('It is warm. After all this, it is only warm.'), tr('Carry it home. The Great Hearth is waiting.')] : [tr(D.giftText), ...(s.embers.length === 4 ? [tr('Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.')] : s.embers.length === 1 ? [tr('You can fight this guardian again at its shrine, whenever you like.')] : [])], () => { this.hush = 1.5; this.save(); });
+      this.ui.dialog('hero', id === 'ash' ? tr('The whole flame') : tr(D.gift), id === 'ash' ? [tr('It is warm. After all this, it is only warm.'), tr('Carry it home. The Great Hearth is waiting.')] : [tr(D.giftText), ...(id === 'tide' ? [tr('You can call her back to her court, whenever you like.')] : s.embers.length === 4 ? [tr('Far to the north-east, stone grinds against stone. The gate to the Hollow Throne is open.')] : s.embers.length === 1 ? [tr('You can fight this guardian again at its shrine, whenever you like.')] : [])], () => { this.hush = 1.5; this.save(); });
     });
   }
   /** A beaten guardian can be called back from the middle of its shrine. */
@@ -381,6 +390,7 @@ export class World extends Phaser.Scene {
     }
     w.chests.forEach((c) => { if (!s.chests.includes(c.id) && Math.abs(c.x * 16 - P.x) < 50) offer(c.x * 16 + 8, c.y * 16 + 8, tr('Open'), () => this.openChest(c)); });
     if (!(this.hush > 0)) for (const q of w.shrines) if (canRematch(s, q.id)) offer(q.x * 16 + 8, q.y * 16 + 8, tr('Fight again'), () => this.rematchMenu(q), 14, 8);
+    if (questState(s, 'bottles') === 'active') for (const q of this.bottles) if (!s.bottles.includes(q.i)) offer(q.x, q.y, tr('Pick up'), () => this.openBottle(q), 16);
     if (!this.cat.hide) offer(this.cat.at.x, this.cat.at.y, tr('Pet the cat'), () => this.petCat(), 16);
     return best;
   }
@@ -407,6 +417,10 @@ export class World extends Phaser.Scene {
     }
     this.save();
   }
+  openBottle(q) {
+    const s = this.state; s.bottles.push(q.i); this.sound.play('secret'); this.fx.play('spark', q.x, q.y - 6, { fps: 12 }); this.save();
+    this.ui.dialog('hero', tr`Letter ${s.bottles.length} of ${QUESTS.bottles.need}`, tr(LETTERS[s.bottles.length - 1]), () => { if (questState(s, 'bottles') === 'ready') { this.ui.toast(tr('All three letters! Return to Old Brine'), 'item/petal'); this.sound.play('success', { vol: 0.6 }); } });
+  }
   petCat() {
     const s = this.state, st = questState(s, 'cat'); this.sound.play('voice', { rate: 2.2 }); this.fx.burst('pink', this.cat.at.x, this.cat.at.y - 8, 6, { speed: 26, up: 50, g: 50, life: 1 });
     if (st === 'done') return this.ui.dialog('cat', 'Biscuit', tr('Prrrrrt.'));
@@ -416,7 +430,7 @@ export class World extends Phaser.Scene {
     const s = this.state, f = this.fires[0]; this.ending = true; this.calm = true; this.player.hold('p/fire/3', 2.2); this.sound.play('power'); this.sound.music('ending');
     for (let i = 0; i < 14; i++) this.later(0.9 + i * 0.22, () => { this.fx.play(i % 3 ? 'spark' : 'boom', f.x + (Math.random() - 0.5) * 90, f.y - 10 + (Math.random() - 0.5) * 60, { fps: 12, depth: 4090 }); this.sound.play('ignite', { vol: 0.35 }); this.shake(0.2); });
     this.later(1.4, () => { s.clock = 0.3; });
-    this.later(4.4, () => this.ui.dialog('elder', tr('Elder Maren'), ENDING.map((p) => tr(p)), () => { s.won = true; this.save(); this.ui.dialog(null, 'Emberwild', [tr`Days on the road: ${s.day}. Foes beaten: ${s.kills}. Fires lit: ${s.fires.length} of ${this.world.fires.length}.`, tr(CREDITS)], () => { this.calm = false; this.ui.title(tr('The Hearth burns'), tr('Thank you for playing')); this.later(20, () => { this.ending = false; }); }); }));
+    this.later(4.4, () => this.ui.dialog('elder', tr('Elder Maren'), ENDING.map((p) => tr(p)), () => { s.won = true; this.refresh(); this.save(); this.ui.dialog(null, 'Emberwild', [tr`Days on the road: ${s.day}. Foes beaten: ${s.kills}. Fires lit: ${s.fires.length} of ${this.world.main.fires}.`, tr(CREDITS)], () => { this.calm = false; this.ui.title(tr('The Hearth burns'), tr('Thank you for playing')); this.later(20, () => { this.ending = false; }); }); }));
   }
 
   // --- simulation -------------------------------------------------------------------------------------------------
@@ -449,7 +463,7 @@ export class World extends Phaser.Scene {
     for (const e of shades) if (!night || Math.hypot(e.x - P.x, e.y - P.y) > 420) { this.fx.play('smoke', e.x, e.y - 6); e.gone = true; }
     if (night && !this.safeAt(P.x, P.y) && shades.length < 3 && this.time0 > (this.shadeT || 0)) { this.shadeT = this.time0 + 7 + Math.random() * 7; const a = Math.random() * 6.283, x = P.x + Math.cos(a) * 170, y = P.y + Math.sin(a) * 130; if (!this.safeAt(x, y) && !this.solidAt(x, y)) { this.spawn('shade', x, y); this.fx.play('smoke', x, y - 6, { tint: 0x8888cc }); } }
     // The guardian of the nearest shrine waits there until its flame is won, or while it is called back.
-    const q = this.world.shrines.find((o) => Math.hypot(o.x * 16 - P.x, o.y * 16 - P.y) < 420), want = q && (q.id === this.recall || (q.id === 'ash' ? !s.king : !s.embers.includes(q.id))) ? q.id : null;
+    const q = this.world.shrines.find((o) => Math.hypot(o.x * 16 - P.x, o.y * 16 - P.y) < 420), want = q && (q.id === this.recall || (!beaten(s, q.id) && (q.id !== 'tide' || s.won))) ? q.id : null;
     if (this.boss && this.boss.id !== want) { this.boss.remove(); this.boss = null; } if (want && !this.boss) this.boss = new Boss(this, want);
   }
   chart() {
@@ -458,11 +472,11 @@ export class World extends Phaser.Scene {
     const tx = this.player.x >> 4, ty = this.player.y >> 4, home = Math.hypot(tx - 128, ty - 128) < 20, b = this.world.biome[idx(tx, ty)], name = home ? 'Hearthvale' : BIOME_NAMES[b], shrine = this.world.shrines.find((q) => Math.hypot(q.x - tx, q.y - ty) < 13);
     const label = shrine ? shrine.name : name;
     if (!b && !home) return;
-    if (label !== this.zoneName) { if (this.zoneNext !== label) { this.zoneNext = label; return; } this.zoneName = label; const tag = 'z:' + label.slice(0, 18); if (!s.met.includes(tag)) { s.met.push(tag); if (!this.boss?.awake) this.ui.title(tr(label), shrine ? tr('A guardian waits here') : home ? tr('The last warm village') : ''); } }
+    if (label !== this.zoneName) { if (this.zoneNext !== label) { this.zoneNext = label; return; } this.zoneName = label; const tag = 'z:' + label.slice(0, 18); if (!s.met.includes(tag)) { s.met.push(tag); if (!this.boss?.awake) this.ui.title(tr(label), shrine ? tr('A guardian waits here') : home ? tr('The last warm village') : b === B.COAST ? tr('The sea has given it back') : ''); } }
   }
   soundtrack() {
     if (!this.started) return this.sound.music('title'); if (this.player.dead || this.boss?.dying) return; if (this.ending) return this.sound.music('ending');
-    if (this.boss?.awake) return this.sound.music(this.boss.id === 'ash' ? 'final' : 'boss');
+    if (this.boss?.awake) return this.sound.music(this.boss.id === 'ash' || this.boss.id === 'tide' ? 'final' : 'boss');
     const P = this.player, d = Math.hypot(P.x / 16 - 128, P.y / 16 - 128), b = this.world.biome[idx(P.x >> 4, P.y >> 4)];
     this.sound.music(d < 24 ? 'village' : this.sky.night > 0.8 && b !== B.ASH ? 'night' : TRACK[b] || 'meadow');
   }
@@ -518,6 +532,7 @@ export class World extends Phaser.Scene {
       const id = Object.keys(QUESTS).find((q) => QUESTS[q].giver === n.id), st = id && questState(s, id), want = this.started && !near && (st === 'ready' || (st === 'new' && s.met.includes('elder')) || (n.id === 'elder' && !s.met.includes('elder')));
       n.mark.setVisible(!!want).setFrame(`ui/talk/${Math.floor(t * 3) % 4}`); n.mark.y = n.y - 10 + Math.round(Math.sin(t * 4));
     }
+    const afloat = this.started && questState(s, 'bottles') === 'active'; for (const b of this.bottles) { b.s.setVisible(afloat && !s.bottles.includes(b.i)); b.s.y = Math.round((b.y + 5 + Math.sin(t * 2.2 + b.i)) * this.zoom) / this.zoom; }
     const c = this.cat, q = questState(s, 'cat'); if (q !== 'ready') c.hide = false; if (q === 'done') c.at = { x: 120 * 16, y: 145 * 16 }; c.s.setVisible(!c.hide).setFrame(`cat/${Math.floor(t * 2) % 2}`); this.place(c.s, c.at.x, c.at.y + 6, c.at.y);
   }
 }

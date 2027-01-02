@@ -105,7 +105,7 @@ test('odd save values never throw', () => {
 });
 
 test('save: a position that scenery now covers moves to open ground close by, others stay exact', () => {
-  const s = fresh(), base = { ...s, x: 1845.3, y: 2140.7 }, ok = (q) => world.reach[Math.floor(q.y / 16) * 256 + Math.floor(q.x / 16)];
+  const s = fresh(), base = { ...s, embers: [...S.EMBERS], king: true, won: true, x: 1845.3, y: 2140.7 }, ok = (q) => world.reach[Math.floor(q.y / 16) * 256 + Math.floor(q.x / 16)];
   assert.ok(ok(base), 'test position is open');
   const kept = S.parseSave(JSON.stringify(base), world); assert.deepEqual([kept.x, kept.y], [base.x, base.y]);
   let tried = 0;

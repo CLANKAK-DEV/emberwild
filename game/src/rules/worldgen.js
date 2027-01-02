@@ -1,12 +1,13 @@
 // Builds the whole island as plain data. No Phaser import, so node --test can check every seed.
 import { Rng, fbm, rand2 } from './rng.js';
 import { dress } from './dress.js';
+import { addCoast } from './coast.js';
 import { W, H, T, B, PROPS, P, DIRS, idx, inside, terrainSolid, reachable } from './tiles.js';
 
 export { W, H, T, B, PROPS, P, idx, inside, terrainSolid, reachable };
 export const DEFAULT_SEED = 20261;
-export const BIOME_NAMES = ['The Sea', 'Hearthvale Meadows', 'Whisperwood', 'Frostpeak', 'Sunscar Desert', 'Mirefen', 'The Ashlands'];
-const GROUND = [T.WATER, T.GRASS, T.FOREST, T.SNOW, T.DESERT, T.SWAMP, T.ASH];
+export const BIOME_NAMES = ['The Sea', 'Hearthvale Meadows', 'Whisperwood', 'Frostpeak', 'Sunscar Desert', 'Mirefen', 'The Ashlands', 'The Sunken Coast'];
+const GROUND = [T.WATER, T.GRASS, T.FOREST, T.SNOW, T.DESERT, T.SWAMP, T.ASH, T.SAND];
 
 const VILLAGE = { x: 128, y: 128 };
 const SHRINES = [
@@ -382,6 +383,6 @@ export function generate(seed = DEFAULT_SEED, { bare = false } = {}) {
     w.camps.push({ id: w.camps.length, x, y, kind, count: camps.int(lo, hi) });
     break;
   }
-  w.reach = seen;
+  w.reach = addCoast(w, seen);
   return bare ? w : dress(w);
 }

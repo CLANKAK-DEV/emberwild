@@ -11,11 +11,11 @@ const names = (s, found = 0) => S.newGoals(s, world, found).map((g) => g.id);
 // The smallest progress that earns each goal, and the same progress one step short.
 const CASES = {
   fire: [{ fires: [0, 5] }, { fires: [0] }],
-  fires: [{ fires: all(world.fires.length) }, { fires: all(world.fires.length - 1) }],
+  fires: [{ fires: all(world.main.fires) }, { fires: all(world.main.fires - 1) }],
   lands: [{ met: BIOME_NAMES.slice(1).map((n) => 'z:' + n.slice(0, 18)) }, { met: ['elder', 'z:Hearthvale', ...BIOME_NAMES.slice(2).map((n) => 'z:' + n.slice(0, 18))] }],
   map: [{}, {}, 95, 94],
   chests: [{ chests: all(20) }, { chests: all(19) }],
-  allchests: [{ chests: all(world.chests.length) }, { chests: all(world.chests.length - 1) }],
+  allchests: [{ chests: all(world.main.chests) }, { chests: all(world.main.chests - 1) }],
   cat: [{ quests: { cat: { n: 1, done: false } } }, { quests: { cat: { n: 0, done: false } } }],
   quests: [{ quests: { horns: { n: 6, done: true }, petals: { n: 0, done: true }, cat: { n: 1, done: true } } }, { quests: { horns: { n: 6, done: true }, petals: { n: 0, done: true }, cat: { n: 1, done: false } } }],
   kills: [{ kills: 100 }, { kills: 99 }],
@@ -25,10 +25,13 @@ const CASES = {
   flames: [{ embers: [...S.EMBERS] }, { embers: S.EMBERS.slice(1) }],
   clean: [{ clean: true }, { clean: false }],
   won: [{ king: true, won: true }, { king: true, won: false }],
+  tide: [{ tide: true }, { tide: false }],
+  shore: [{ chests: all(world.chests.length).slice(world.main.chests) }, { chests: all(world.chests.length - 1).slice(world.main.chests) }],
+  bottles: [{ quests: { bottles: { n: 0, done: true } }, bottles: [0, 1, 2] }, { quests: { bottles: { n: 0, done: false } }, bottles: [0, 1, 2] }],
 };
 
-test('goals: there are fifteen, and a new adventure has none', () => {
-  assert.equal(ids.length, 15); assert.equal(new Set(ids).size, 15); assert.deepEqual(Object.keys(CASES).sort(), [...ids].sort());
+test('goals: there are eighteen, and a new adventure has none', () => {
+  assert.equal(ids.length, 18); assert.equal(new Set(ids).size, 18); assert.deepEqual(Object.keys(CASES).sort(), [...ids].sort());
   assert.deepEqual(names(fresh()), []); assert.deepEqual(fresh().goals, []);
 });
 

@@ -17,6 +17,7 @@ const ASHGRASS = group(seq('deco/ashgrass', 5), { flat: true }), EMBER = group([
 const FERN = group(seq('deco/fern', 4)), MUSH = group(seq('deco/mush', 3));
 const GREEN = group(seq('tuft', 6), { flat: true }), REED = group(seq('tuft', 3), { flat: true }), BLOOM = group(seq('flower', 4), { flat: true });
 const LILY = group(['deco/lily'], { flat: true, water: true }), FISH = group(['deco/fish'], { flat: true, water: true });
+const CORAL = group(seq('deco/coral', 4)), WEED = group(seq('deco/weed', 2), { flat: true }), DUNE = group(seq('deco/dune', 3));
 
 /** Flat detail that the ground painter draws into the chunks, so it costs nothing per frame. */
 export const DECALS = [null];
@@ -33,11 +34,13 @@ const RECIPE = {
   [B.ASH]: { deco: [[ASHGRASS, 5], [EMBER, 1.2], [DRY, 0.5]], rate: 0.065, mark: marks('lavacrack0', 'lavacrack1', 'lavacrack2', 'crack0', 'crack1', 'charstick', 'scorch', 'scorch', 'greystone', 'skull', 'bone'), marked: 0.13, under: ASHGRASS },
 };
 const SANDY = marks('shell', 'pebbles', 'ripplesand', 'ripplesand', 'stick', 'ribshard');
+// Listed after the others: the numbers of older marks must not change.
+RECIPE[B.COAST] = { deco: [[DUNE, 5], [STRAW, 1.5], [CORAL, 0.6]], rate: 0.05, mark: marks('shell', 'star', 'star2', 'conch', 'pebbles', 'ripplesand', 'ripplesand', 'weed', 'driftwood', 'foam'), marked: 0.1, under: [...DUNE, ...SHOOT] };
 
 // Vegetation from the first pass that this pass replaces. Ore, glowcaps, pots, ruins and fences stay: quests count them.
 const REGROWN = new Set([P.tree, P.pine, P.snowpine, P.palm, P.cactus, P.deadtree, P.rock, P.bush, P.flower, P.reed, P.stump, P.grass, P.bones, P.crystal]);
 const TREES = new Set([P.tree, P.pine, P.snowpine, P.palm, P.deadtree]);
-const GROUND = { [B.MEADOW]: T.GRASS, [B.FOREST]: T.FOREST, [B.SNOW]: T.SNOW, [B.DESERT]: T.DESERT, [B.SWAMP]: T.SWAMP, [B.ASH]: T.ASH };
+const GROUND = { [B.MEADOW]: T.GRASS, [B.FOREST]: T.FOREST, [B.SNOW]: T.SNOW, [B.DESERT]: T.DESERT, [B.SWAMP]: T.SWAMP, [B.ASH]: T.ASH, [B.COAST]: T.SAND };
 
 /** Pixel nudge for drawing only; the tile a thing blocks never changes. */
 export function propOffset(prop, x, y) {
@@ -49,8 +52,8 @@ export function propOffset(prop, x, y) {
 
 // --- landmarks ----------------------------------------------------------------------------------------------------
 // A piece is [frame, x, y, width, kind]: it stands on row y, from column x. kind 1 blocks, 0 does not, 2 is flat.
-const STONE_OF = { [B.MEADOW]: 'rock/0', [B.FOREST]: 'rock/1', [B.SNOW]: 'deco/snowrock/0', [B.DESERT]: 'rock/3', [B.SWAMP]: 'deco/bluerock/0', [B.ASH]: 'spire/1' };
-const CENTRE_OF = { [B.MEADOW]: 'stump/0', [B.FOREST]: 'stump/1', [B.SNOW]: 'crystal/1', [B.DESERT]: 'ruin/2', [B.SWAMP]: 'lm/mosspile', [B.ASH]: 'spire/0' };
+const STONE_OF = { [B.MEADOW]: 'rock/0', [B.FOREST]: 'rock/1', [B.SNOW]: 'deco/snowrock/0', [B.DESERT]: 'rock/3', [B.SWAMP]: 'deco/bluerock/0', [B.ASH]: 'spire/1', [B.COAST]: 'rock/4' };
+const CENTRE_OF = { [B.MEADOW]: 'stump/0', [B.FOREST]: 'stump/1', [B.SNOW]: 'crystal/1', [B.DESERT]: 'ruin/2', [B.SWAMP]: 'lm/mosspile', [B.ASH]: 'spire/0', [B.COAST]: 'ruin/2' };
 const LANDMARKS = {
   camp: { w: 7, h: 5, pieces: () => [['lm/mat', 4, 2, 2, 2], ['lm/tent', 0, 1, 3, 1], ['lm/logs', 4, 0, 2, 1], ['lm/logbench', 3, 4, 3, 1], ['lm/sack', 0, 3, 1, 1], ['lm/kettle', 2, 3, 1, 0], ['lm/logend', 6, 2, 1, 1]], marks: [['scorch', 3, 2], ['charstick', 3, 2], ['twigs', 1, 3], ['stick', 5, 1]] },
   ruins: { w: 7, h: 5, pieces: () => [['statue/2', 2, 1, 2, 1], ['ruin/1', 0, 1, 1, 1], ['ruin/1', 5, 1, 1, 1], ['ruin/2', 0, 4, 1, 1], ['ruin/3', 6, 3, 1, 1]], marks: [['slab', 3, 3], ['rubble', 1, 2], ['rubble2', 5, 3], ['rubble', 4, 4], ['rubble2', 2, 4], ['slab', 4, 2]] },
@@ -64,10 +67,13 @@ const LANDMARKS = {
   wreck: { w: 6, h: 4, pieces: () => [['lm/wreck', 1, 1, 2, 1], ['lm/logs', 3, 3, 2, 1], ['lm/crate', 4, 0, 1, 1], ['barrel/2', 0, 3, 1, 1], ['lm/sack', 5, 2, 1, 1]], marks: [['stick', 1, 2], ['stick2', 3, 1], ['twigs', 2, 3], ['rubble2', 5, 0]] },
   bones: { w: 6, h: 4, pieces: () => [['deco/drybush/0', 0, 0, 1, 0], ['deco/drybush/1', 5, 3, 1, 0]], marks: [['ribs', 1, 1], ['ribs', 3, 3], ['skull', 4, 0], ['bone', 0, 2], ['bone', 2, 2], ['ribshard', 4, 2], ['skull', 1, 3], ['bone', 5, 1]] },
   grove: { w: 5, h: 4, pieces: () => [['crystal/1', 2, 1, 1, 1], ['crystal/0', 0, 2, 1, 1], ['crystal/0', 4, 1, 1, 1], ['crystal/1', 3, 3, 1, 1], ['deco/ice/0', 1, 1, 1, 0], ['deco/ice/1', 2, 3, 1, 0], ['deco/ice/0', 4, 3, 1, 0]], marks: [['shards', 1, 2], ['shards', 3, 2], ['snowpebble', 0, 0]] },
+  ship: { w: 7, h: 4, pieces: () => [['coast/ship', 1, 2, 5, 1], ['coast/anchor', 6, 3, 1, 1], ['lm/crate', 0, 3, 1, 1], ['deco/weed/0', 2, 3, 1, 2]], marks: [['driftwood', 4, 3], ['driftwood', 0, 1], ['stick2', 6, 1], ['star', 3, 3]] },
+  castaway: { w: 5, h: 4, pieces: () => [['lm/mat', 2, 2, 2, 2], ['coast/mast', 1, 0, 1, 1], ['barrel/0', 4, 1, 1, 1], ['lm/crate', 0, 2, 1, 1], ['lm/kettle', 4, 3, 1, 0]], marks: [['scorch', 3, 3], ['charstick', 3, 3], ['conch', 1, 3], ['driftwood', 2, 0]] },
+  drowned: { w: 6, h: 4, pieces: () => [['ruin/0', 0, 1, 1, 1], ['ruin/1', 5, 1, 1, 1], ['ruin/2', 1, 3, 1, 1], ['ruin/3', 4, 3, 1, 1], ['deco/coral/1', 2, 1, 1, 0], ['deco/coral/3', 3, 2, 1, 0]], marks: [['slab', 2, 2], ['rubble', 3, 3], ['rubble2', 1, 1], ['star2', 4, 1]] },
 };
 const WANTED = {
   [B.MEADOW]: ['farm', 'picnic', 'fishing', 'ring', 'circle'], [B.FOREST]: ['camp', 'moss', 'ring', 'circle', 'fishing'], [B.SNOW]: ['camp', 'circle', 'grove', 'graves', 'wreck', 'ruins'],
-  [B.DESERT]: ['ruins', 'bones', 'wreck', 'camp', 'circle'], [B.SWAMP]: ['moss', 'wreck', 'ring', 'graves', 'fishing'], [B.ASH]: ['graves', 'circle', 'bones', 'grove', 'ruins'],
+  [B.DESERT]: ['ruins', 'bones', 'wreck', 'camp', 'circle'], [B.SWAMP]: ['moss', 'wreck', 'ring', 'graves', 'fishing'], [B.ASH]: ['graves', 'circle', 'bones', 'grove', 'ruins'], [B.COAST]: ['ship', 'drowned', 'castaway', 'ship'],
 };
 const GLOWS = new Set(['crystal/0', 'crystal/1', 'deco/ice/0', 'deco/ice/1']);
 
@@ -110,27 +116,27 @@ export function dress(w) {
   // 2. Landmarks, before anything grows where they stand.
   const taken = new Uint8Array(n), rng = new Rng(hash2(seed, 4242, 1));
   const clearOf = (x, y, list, d) => list.every((o) => Math.hypot(o.x - x, o.y - y) >= d);
-  const suits = (kind, def, b, x, y) => {
-    const cx = x + (def.w >> 1), cy = y + (def.h >> 1);
-    if (!inside(x - 2, y - 2) || !inside(x + def.w + 1, y + def.h + 3) || biome[idx(cx, cy)] !== b || terrain[idx(cx, cy)] !== GROUND[b] || keep[idx(cx, cy)]) return false;
+  const suits = (kind, def, b, x, y, near) => {
+    const cx = x + (def.w >> 1), cy = y + (def.h >> 1), soil = (t) => t === GROUND[b] || (b === B.COAST && t === T.GRASS);
+    if (!inside(x - 2, y - 2) || !inside(x + def.w + 1, y + def.h + 3) || biome[idx(cx, cy)] !== b || !soil(terrain[idx(cx, cy)]) || keep[idx(cx, cy)]) return false;
     for (let ty = y - 1; ty <= y + def.h; ty++) for (let tx = x - 1; tx <= x + def.w; tx++) {
       const i = idx(tx, ty), t = terrain[i], rim = tx < x || ty < y || tx >= x + def.w || ty >= y + def.h;
       if (road(t) || keep[i]) return false;
       if (def.shore && ty >= y + def.h) continue;
-      if (!rim && (t !== GROUND[b] || prop[i] || !cleared[i])) return false;
+      if (!rim && (!soil(t) || prop[i] || !cleared[i])) return false;
     }
     if (def.shore) {
       let water = 0;
       for (let tx = x; tx < x + def.w; tx++) if (wet(terrain[idx(tx, y + def.h)]) || wet(terrain[idx(tx, y + def.h + 1)])) water++;
       if (water < 2) return false;
     }
-    return clearOf(cx, cy, w.fires, 10) && clearOf(cx, cy, w.chests, 6) && clearOf(cx, cy, w.shrines, 17) && clearOf(cx, cy, w.ruins, 10) && clearOf(cx, cy, w.camps, 4) && clearOf(cx, cy, [w.cat], 8) && w.landmarks.every((m) => Math.hypot(m.cx - cx, m.cy - cy) >= 18);
+    return clearOf(cx, cy, w.fires, near === 11 ? 7 : 10) && clearOf(cx, cy, w.chests, near === 11 ? 5 : 6) && clearOf(cx, cy, w.shrines, 17) && clearOf(cx, cy, w.ruins, 10) && clearOf(cx, cy, w.camps, 4) && clearOf(cx, cy, [w.cat], 8) && w.landmarks.every((m) => Math.hypot(m.cx - cx, m.cy - cy) >= near);
   };
   const build = (kind, b) => {
-    const def = LANDMARKS[kind], home = kind === 'farm' || kind === 'picnic';
+    const def = LANDMARKS[kind], home = kind === 'farm' || kind === 'picnic', coast = b === B.COAST, near = coast ? 11 : 18;
     for (let k = 0; k < 20000; k++) {
-      const x = home || b === B.MEADOW ? rng.int(88, 164) : rng.int(8, 240), y = home || b === B.MEADOW ? rng.int(88, 164) : rng.int(8, 240);
-      if (!suits(kind, def, b, x, y)) continue;
+      const x = home || b === B.MEADOW ? rng.int(88, 164) : coast ? rng.int(184, 246) : rng.int(8, 240), y = home || b === B.MEADOW ? rng.int(88, 164) : coast ? rng.int(184, 246) : rng.int(8, 240);
+      if (!suits(kind, def, b, x, y, near)) continue;
       const pieces = def.pieces(b), was = [];
       const fits = pieces.every(([, px, py, pw, mode]) => {
         if (mode !== 1) return true;
@@ -154,8 +160,9 @@ export function dress(w) {
   const nearWater = (x, y) => { for (let d = 1; d <= 3; d++) if (wet(terrain[idx(x + d, y)]) || wet(terrain[idx(x - d, y)]) || wet(terrain[idx(x, y + d)]) || wet(terrain[idx(x, y - d)])) return true; return false; };
   for (let cy = 4; cy < H - 4; cy += 2) for (let cx = 4; cx < W - 4; cx += 2) {
     const h = hash2(cx, cy, seed + 1201), x = cx + (h & 1), y = cy + ((h >>> 1) & 1), i = idx(x, y), t = terrain[i];
-    if (!open(i) || t === T.MURK) continue;
+    if (!open(i) || t === T.MURK || t === T.SHOAL) continue;
     const r = rand2(cx, cy, seed + 1202), wood = fbm(x / 10, y / 10, seed + 1203, 3), glade = fbm(x / 17, y / 17, seed + 1204, 2);
+    if (biome[i] === B.COAST) { if (r < (t === T.GRASS ? 0.34 : wood > 0.55 ? 0.22 : 0.05)) plant(i, P.palm); continue; }
     if (t === T.SAND) { if (r < 0.06 && biome[i] !== B.SNOW && biome[i] !== B.ASH) plant(i, P.palm); continue; }
     switch (biome[i]) {
       case B.MEADOW: if (wood > 0.62 && r < 0.62) plant(i, P.tree); break;
@@ -183,11 +190,12 @@ export function dress(w) {
       continue;
     }
     if (terrainSolid(t) || road(t) || t === T.ICE) continue;
+    if (t === T.SHOAL) { if (r < 0.035) w.deco[i] = pickFrom(CORAL, h); else if (r < 0.1) w.deco[i] = pickFrom(WEED, h); else if (r < 0.125) w.deco[i] = FISH[0]; continue; }
     const bank = beside(x, y, (j) => wet(terrain[j])), foot = terrain[i - W] === T.CLIFF;
     if (b !== B.MEADOW && r > 0.985 && !bank) { plant(i, b === B.SNOW && h % 3 === 0 ? P.crystal : P.rock); continue; }
     if (foot && r < 0.5) { if (r < 0.1) plant(i, P.rock); else w.mark[i] = pickFrom(RUBBLE, h); continue; }
-    if (bank && r < 0.36) { if (b === B.SNOW || b === B.ASH) w.mark[i] = pickFrom(RECIPE[b].mark, h); else w.deco[i] = pickFrom(REED, h); continue; }
-    if (t === T.SAND) { if (r < 0.02) plant(i, P.rock); else if (r < 0.14) w.mark[i] = pickFrom(SANDY, h); continue; }
+    if (bank && b !== B.COAST && r < 0.36) { if (b === B.SNOW || b === B.ASH) w.mark[i] = pickFrom(RECIPE[b].mark, h); else w.deco[i] = pickFrom(REED, h); continue; }
+    if (t === T.SAND && b !== B.COAST) { if (r < 0.02) plant(i, P.rock); else if (r < 0.14) w.mark[i] = pickFrom(SANDY, h); continue; }
     const q = RECIPE[b]; if (!q) continue;
     const patch = noise2(x / 6, y / 6, seed + 1303);
     if (b === B.MEADOW || b === B.FOREST) {
@@ -197,7 +205,7 @@ export function dress(w) {
     } else if (b === B.SWAMP) {
       if (r < 0.015) { plant(i, P.bush); continue; }
       if (patch > 0.55 && r < 0.16) { plant(i, P.grass); continue; }
-    } else if (b === B.DESERT) { if (r < 0.008) { plant(i, P.bones); continue; } } else if (b === B.ASH) { if (r < 0.015) { plant(i, P.bones); continue; } } else if (r < 0.006) { plant(i, P.crystal); continue; }
+    } else if (b === B.COAST) { if (t === T.GRASS && r < (patch > 0.5 ? 0.2 : 0.06)) { plant(i, P.grass); continue; } if (r > 0.992) { plant(i, P.pot); continue; } } else if (b === B.DESERT) { if (r < 0.008) { plant(i, P.bones); continue; } } else if (b === B.ASH) { if (r < 0.015) { plant(i, P.bones); continue; } } else if (r < 0.006) { plant(i, P.crystal); continue; }
     const s = rand2(x, y, seed + 1305);
     if (s < 0.3 && beside(x, y, (j) => TREES.has(prop[j]))) w.deco[i] = pickFrom(q.under, h);
     else if (s < q.rate * (patch > 0.55 ? 2.2 : 0.5)) {
@@ -207,7 +215,7 @@ export function dress(w) {
   }
 
   // 5. The flat tops of the cliffs. Nothing walks there, so anything but a breakable prop may stand on them.
-  const TOPS = { [B.MEADOW]: P.tree, [B.FOREST]: P.pine, [B.SNOW]: P.snowpine, [B.DESERT]: P.cactus, [B.SWAMP]: P.deadtree, [B.ASH]: P.deadtree };
+  const TOPS = { [B.MEADOW]: P.tree, [B.FOREST]: P.pine, [B.SNOW]: P.snowpine, [B.DESERT]: P.cactus, [B.SWAMP]: P.deadtree, [B.ASH]: P.deadtree, [B.COAST]: P.palm };
   const high = (i) => terrain[i] === T.CLIFF;
   for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
     const i = idx(x, y), b = biome[i], q = RECIPE[b];

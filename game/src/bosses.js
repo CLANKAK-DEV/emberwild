@@ -3,6 +3,7 @@
 import { tr } from './lang.js';
 import { bossStats, rematchStats } from './rules/state.js';
 import { boxFree, moveBox } from './rules/motion.js';
+import { makeWave, waveHits, WAVE } from './rules/waves.js';
 
 const TAU = Math.PI * 2, ARENA = 150, WAKE = 122;
 // Frame anchor: where the feet are inside each sprite (0..1), and the default loop.
@@ -12,6 +13,7 @@ const LOOK = {
   desert: { oy: 0.92, idle: ['idle', 6, 8], walk: ['walk', 6, 10], tell: ['charge', 3, 7], act: ['attack', 4, 12], hit: ['hit', 4], shadow: 36, fire: 0xffc36b },
   swamp: { oy: 0.84, idle: ['idle', 5, 7], walk: ['idle', 5, 10], tell: ['charge', 7, 14], act: ['attack', 3, 10], hit: ['hit', 3], shadow: 28, fire: 0xffd0ff },
   ash: { oy: 0.72, idle: ['idle', 6, 9], walk: ['walk', 10, 14], tell: ['idle', 6, 18], act: ['attack', 15, 22], hit: ['hit', 8], shadow: 40, fire: 0xff7a4a },
+  tide: { oy: 0.9, idle: ['idle', 4, 6], walk: ['walk', 4, 9], tell: ['shoot', 3, 8], act: ['shoot', 5, 10], spin: ['loop', 4, 14], hit: ['hit', 4], shadow: 44, fire: 0x8fe3ff },
 };
 
 export class Boss {
@@ -23,10 +25,11 @@ export class Boss {
   }
   reset() {
     const s = this.G.state; this.def = this.level ? rematchStats(s, this.id, this.level) : bossStats(this.id, s.embers.length); this.time = 0;
-    Object.assign(this, { x: this.cx, y: this.cy - 10, z: 0, hp: this.def.maxHp, maxHp: this.def.maxHp, shown: this.def.maxHp, r: this.def.radius, awake: false, danger: false, flash: 0, t: 0, anim: 'idle', at: 0, flip: false, dying: 0, script: null, phase: 1, kx: 0, ky: 0, side: 'L', hidden: false });
-    for (const q of this.ring) this.G.give(q); this.ring = [];
+    Object.assign(this, { x: this.cx, y: this.cy - 10, z: 0, hp: this.def.maxHp, maxHp: this.def.maxHp, shown: this.def.maxHp, r: this.def.radius, awake: false, danger: false, flash: 0, t: 0, anim: 'idle', at: 0, flip: false, dying: 0, script: null, phase: 1, kx: 0, ky: 0, side: 'L', hidden: false, reach: 0, dry: 1 });
+    for (const q of this.ring) this.G.give(q); this.ring = []; this.calmSea();
   }
-  remove() { for (const q of this.ring) this.G.give(q); this.G.give(this.spr); this.G.give(this.shadow); this.gone = true; }
+  calmSea() { for (const w of this.waves || []) for (const q of w.s) this.G.give(q); this.waves = []; }
+  remove() { this.calmSea(); for (const q of this.ring) this.G.give(q); this.G.give(this.spr); this.G.give(this.shadow); this.gone = true; }
   get rage() { return this.phase > 1 ? 1.28 : 1; }
 
   wake() {
@@ -55,15 +58,39 @@ export class Boss {
     if (!P.dead) this.time += dt;
     const k = Math.exp(-dt * 7); this.kx *= k; this.ky *= k; this.x += this.kx * dt; this.y += this.ky * dt;
     if (!P.dead) this.script.next(dt * this.rage);
-    this.keep();
+    this.keep(); this.sea(dt);
     if (this.phase === 1 && this.hp < this.maxHp * 0.5) { this.phase = 2; G.fx.play('ringo', this.x, this.y - 14, { fps: 10 }); G.sound.play('magic', { rate: 0.7 }); G.shake(0.5); G.fx.burst('px', this.x, this.y - 14, 18, { speed: 170, up: 110, tint: this.look.fire }); }
     const d = Math.hypot(P.x - this.x, P.y - this.y);
-    if (!this.hidden && this.z < 10 && d < this.r + (this.danger ? 6 : -1)) P.hurt(this.danger ? this.def.dmg : this.def.dmg - 1, this.x, this.y);
+    if (!this.hidden && this.z < 10 && d < this.r + (this.danger ? 6 + this.reach : -1)) P.hurt(this.danger ? this.def.dmg : this.def.dmg - 1, this.x, this.y);
+  }
+  /** Waves roll on by themselves, whatever she does. */
+  sea(dt) {
+    const P = this.G.player;
+    this.waves = this.waves.filter((w) => {
+      if (w.wait > 0) { if ((w.wait -= dt) <= 0) this.G.sound.play('splash', { vol: 0.9, rate: 0.6 }); return true; }
+      w.at += w.speed * dt; if (w.at > ARENA * WAVE.from) { for (const q of w.s) this.G.give(q); return false; }
+      if (!P.dead && waveHits(w, P.x - this.cx, P.y - this.cy)) P.hurt(this.def.dmg, P.x - Math.cos(w.a) * 10, P.y - Math.sin(w.a) * 10);
+      return true;
+    });
+  }
+  wave(a, hard) {
+    if (this.waves.length > 2) return; const P = this.G.player, w = makeWave(a, P.x - this.cx, P.y - this.cy, ARENA, Math.random()); w.down = Math.abs(Math.sin(a)) > 0.5; // a wave that runs up or down shows its crest side by side, the other kind one behind the other
+    const step = w.down ? 15 : 9; w.v = []; for (const side of [-1, 1]) for (let v = w.gap + side * (WAVE.half + (w.down ? 8 : 6.5)); Math.abs(v) < ARENA; v += side * step) w.v.push(v); // laid out from the gap, so the water starts where it hurts
+    w.s = w.v.map(() => this.G.take('coast/wave/0').setOrigin(0.5, 0.8).setVisible(false)); w.hard = hard; if (hard) w.speed = WAVE.fast; this.waves.push(w);
+  }
+  drawSea() {
+    for (const w of this.waves) {
+      const warn = w.wait > 0, half = Math.sqrt(ARENA * ARENA - w.at * w.at) - 4, c = Math.cos(w.a), n = Math.sin(w.a);
+      w.s.forEach((q, i) => {
+        const v = w.v[i], on = Math.abs(v) < half, x = this.cx + c * w.at - n * v, y = this.cy + n * w.at + c * v; q.setVisible(on); if (!on) return;
+        this.G.frame(q, `coast/wave/${Math.floor(this.t * 9 + i * 0.7) % 3}`); q.setAlpha(warn ? 0.3 + 0.25 * (1 - w.wait / WAVE.warn) : 1); this.G.place(q, x, y + 4, warn ? -600 : y);
+      });
+    }
   }
   keep() { const dx = this.x - this.cx, dy = this.y - this.cy, d = Math.hypot(dx, dy), m = ARENA - this.r - 6; if (d > m) { this.x = this.cx + (dx / d) * m; this.y = this.cy + (dy / d) * m; return true; } return false; }
   hurt(n, a, push) {
     if (!this.awake || this.dying || this.hidden || this.z > 22 || this.G.player.dead) return false; this.hp -= n; this.flash = 0.08; this.kx = Math.cos(a) * push * 0.22; this.ky = Math.sin(a) * push * 0.22;
-    if (this.hp <= 0) { this.dying = 0.001; this.G.player.inv = Math.max(this.G.player.inv, 3); this.danger = false; this.z = 0; const G = this.G; G.secure(this.id); G.fx.clearZones(); for (const q of G.shots) q.gone = true; for (const e of [...G.enemies]) if (e.minion && !e.gone) { e.die(); } G.freeze(0.25); G.shake(0.8); G.sound.music(null); }
+    if (this.hp <= 0) { this.dying = 0.001; this.G.player.inv = Math.max(this.G.player.inv, 3); this.danger = false; this.z = 0; this.calmSea(); const G = this.G; G.secure(this.id); G.fx.clearZones(); for (const q of G.shots) q.gone = true; for (const e of [...G.enemies]) if (e.minion && !e.gone) { e.die(); } G.freeze(0.25); G.shake(0.8); G.sound.music(null); }
     return true;
   }
   fall(dt) {
@@ -93,7 +120,7 @@ export class Boss {
     while (t < T) { t += yield; const f = Math.min(1, t / T); this.x = sx + (ex - sx) * f; this.y = sy + (ey - sy) * f; this.z = Math.sin(f * Math.PI) * 62; }
     this.z = 0; this.boom(ex, ey, r); if (shots) this.radial(kind, shots, 92, Math.random());
   }
-  boom(x, y, r, fx = 'ring') { const G = this.G; if (fx === 'ring') { G.fx.play('ring', x, y, { fps: 16, depth: y - 4 }); G.fx.play('dust', x - 12, y); G.fx.play('dust', x + 12, y); } else G.fx.play(fx, x, y + 6, { fps: 15, oy: 0.8 }); G.sound.play(fx === 'ring' ? 'slam' : fx === 'ice' ? 'magic' : 'boom', { vol: 0.6 }); G.shake(0.3); if (Math.hypot(G.player.x - x, (G.player.y - y) * 1.1) < r + 3) G.player.hurt(this.def.dmg, x, y); }
+  boom(x, y, r, fx = 'ring') { const G = this.G; if (fx === 'ring') { G.fx.play('ring', x, y, { fps: 16, depth: y - 4 }); G.fx.play('dust', x - 12, y); G.fx.play('dust', x + 12, y); } else G.fx.play(fx, x, y + 6, { fps: 15, oy: 0.8 }); G.sound.play({ ring: 'slam', ice: 'magic', spout: 'splash' }[fx] || 'boom', { vol: 0.6 }); G.shake(0.3); if (Math.hypot(G.player.x - x, (G.player.y - y) * 1.1) < r + 3) G.player.hurt(this.def.dmg, x, y); }
   zones(n, r, delay, fx, gap = 24) { const P = this.G.player; for (let i = 0; i < n; i++) { const a = (i / Math.max(1, n - 1)) * TAU, q = i === 0 ? 0 : gap + r; const x = P.x + Math.cos(a) * q, y = P.y + Math.sin(a) * q; if (Math.hypot(x - this.cx, y - this.cy) < ARENA - 8) this.G.fx.zone(x, y, r, (delay + i * 0.05) / this.rage, () => this.boom(x, y, r, fx)); } }
   *trail(n, r, delay, fx, gap) { for (let i = 0; i < n; i++) { this.zones(1, r, delay, fx); yield* this.wait(gap, 'act'); } }
   shot(kind, a, speed) { this.G.shoot({ kind, x: this.x, y: this.y - 12, a, speed: speed * (this.phase > 1 ? 1.12 : 1), dmg: this.def.dmg - 1, life: 3.2, ring: true }); }
@@ -127,6 +154,12 @@ export class Boss {
         yield* pick(() => this.combo([() => this.leap(38, hard ? 6 : 0, 'orb')], 3), () => this.spit(hard), () => this.spiral('orb', hard ? 2 : 1.4, 0.16, 2, 84));
         if (Math.random() < 0.3) this.summon('toxic', hard ? 2 : 1);
         yield* this.wait(hard ? 0.6 : 0.9);
+      } else if (this.id === 'tide') {
+        yield* this.chase(0.9, 1, 44);
+        if (this.dry >= 2) this.lastMove = 3; // her waves are never more than two moves away
+        if (this.dry >= 2) yield* this.tide(hard); else yield* pick(() => this.spouts(hard), () => this.lash(hard), () => this.ink(hard), () => this.tide(hard));
+        this.dry++; if (hard && Math.random() < 0.22) this.summon('octopus', 1);
+        yield* this.wait(hard ? 0.5 : 0.8);
       } else {
         yield* this.chase(0.7, 1.1);
         yield* pick(() => this.combo([() => this.charge(300, 0.45, 0.4)], hard ? 3 : 2), () => this.inferno(hard), () => this.crown(hard), () => this.leap(42, hard ? 14 : 9, 'fire'), () => this.combo([() => this.blinkNear(), () => this.volley(hard)], hard ? 3 : 2));
@@ -143,10 +176,21 @@ export class Boss {
   *volley(hard) { yield* this.tell(0.34); this.play('act'); this.aimed('fire', hard ? 5 : 3, 0.24, 150); yield* this.wait(0.24, 'act'); }
   *inferno(hard) { yield* this.blink(this.cx, this.cy); yield* this.tell(0.55); yield* this.spiral('fire', hard ? 3 : 2.2, 0.15, hard ? 4 : 3, 92, 0.21); }
   *crown(hard) { yield* this.tell(0.45); this.zones(8, 17, 0.75, 'spike', 20); this.radial('fire', hard ? 16 : 12, 96, 0.2); yield* this.trail(hard ? 5 : 3, 18, 0.65, 'boom', 0.32); }
+  *tide(hard) { this.dry = -1; yield* this.tell(0.55); const a = Math.floor(Math.random() * 4); for (let i = 0; i < (hard ? 3 : 2); i++) { this.wave(((a + (hard ? i % 2 : 0)) * Math.PI) / 2, hard); yield* this.wait(hard ? 1.5 : 1.25, 'act'); } yield* this.wait(0.8); }
+  *spouts(hard) {
+    yield* this.tell(0.45); this.play('act'); this.zones(hard ? 7 : 5, 17, 0.75, 'spout', 20); yield* this.wait(0.45, 'act'); yield* this.trail(hard ? 5 : 3, 17, 0.7, 'spout', 0.38);
+    if (hard) { const G = this.G, { x, y } = G.player; G.fx.zone(x, y, 18, 0.8, () => G.fx.pool(x, y, 18, 2.2, this.def.dmg - 1)); }
+  }
+  *lash(hard) { // whirls after the hero with all her arms
+    this.G.fx.zone(this.x, this.y, 32, 0.6 / this.rage, () => {}); yield* this.tell(0.6); this.play('spin'); this.danger = true; this.reach = 8; let t = hard ? 1.7 : 1.3, whoosh = 0;
+    while (t > 0) { const dt = yield; t -= dt; const a = this.toP(); if (this.dist() > 6) { this.x += Math.cos(a) * 84 * dt; this.y += Math.sin(a) * 84 * dt; } if ((whoosh -= dt) < 0) { whoosh = 0.22; this.G.sound.play('slash3', { vol: 0.35, rate: 0.6 }); } }
+    this.danger = false; this.reach = 0;
+  }
+  *ink(hard) { for (let i = 0; i < (hard ? 3 : 2); i++) { yield* this.tell(0.4); this.play('act'); this.aimed('orb', hard ? 7 : 5, 0.3, 112); yield* this.wait(0.3, 'act'); } if (hard) this.radial('orb', 12, 92, Math.random()); }
 
   draw() {
     const G = this.G, L = this.look, s = this.spr; let [name, n, fps] = L[this.anim] || (this.anim === 'jump' ? ['jump', 6, 8] : L.idle); fps ||= 10;
-    const held = this.anim === 'act' || this.anim === 'hit' || this.anim === 'jump' || (this.anim === 'tell' && this.id === 'desert'), i = held ? Math.min(n - 1, Math.floor(this.at * fps)) : Math.floor(this.at * fps) % n;
+    const held = this.anim === 'act' || this.anim === 'hit' || this.anim === 'jump' || (this.anim === 'tell' && (this.id === 'desert' || this.id === 'tide')), i = held ? Math.min(n - 1, Math.floor(this.at * fps)) : Math.floor(this.at * fps) % n;
     if (this.id === 'desert' && (name === 'attack' || name === 'charge')) name += this.side;
     G.frame(s, `boss/${this.id}/${name}/${i}`);
     const tall = this.id === 'desert' && /attack|charge/.test(name), bob = L.float ? L.float + Math.sin(this.t * 3) * 2 : 0;
@@ -154,6 +198,7 @@ export class Boss {
     G.tintFlash(s, this.flash > 0 && G.settings.flash, this.telling && Math.floor(this.t * 14) % 2 ? 0xff9a80 : this.awake ? 0xffffff : 0xb8b8c8);
     const sh = this.telling || this.dying ? Math.round(Math.sin(this.t * 55)) : 0;
     G.place(s, this.x + sh, this.y + 5 - this.z - bob, this.y); this.shadow.setVisible(!this.hidden).setAlpha(0.32); G.setDisc(this.shadow, Math.max(6, Math.round(L.shadow / 2 - this.z * 0.1)), 'dark', false); this.shadow.setScale(1, 0.5); G.place(this.shadow, this.x, this.y + 4, -699);
+    this.drawSea();
     this.ring.forEach((q, k) => { const a = (k / this.ring.length) * TAU, y = this.cy + Math.sin(a) * ARENA; G.frame(q, `p/fire/${2 + (Math.floor(this.t * 10 + k * 1.7) % 6)}`); G.place(q, this.cx + Math.cos(a) * ARENA, y, y); });
   }
 }

@@ -2,7 +2,7 @@
 import { B, T, idx, inside } from './rules/worldgen.js';
 
 const MAX = 10, VILLAGE = 128 * 16;
-const KINDS = { [B.MEADOW]: ['parrot', 'hamster', 'chickenb'], [B.FOREST]: ['racoon', 'parrot', 'hamster'], [B.SNOW]: ['snowmouse', 'snowmouse', 'chicken'], [B.DESERT]: ['hamster', 'crow'], [B.SWAMP]: ['frog', 'frog', 'crow'], [B.ASH]: ['crow'] };
+const KINDS = { [B.MEADOW]: ['parrot', 'hamster', 'chickenb'], [B.FOREST]: ['racoon', 'parrot', 'hamster'], [B.SNOW]: ['snowmouse', 'snowmouse', 'chicken'], [B.DESERT]: ['hamster', 'crow'], [B.SWAMP]: ['frog', 'frog', 'crow'], [B.ASH]: ['crow'], [B.COAST]: ['crab', 'crab', 'parrot'] };
 const FARM = ['chicken', 'chicken', 'chickenb', 'pig'];
 const FLIES = new Set(['parrot', 'crow']), HOPS = new Set(['frog']);
 
@@ -15,7 +15,7 @@ export class Critters {
   free(x, y, frog) {
     const tx = x >> 4, ty = y >> 4; if (!inside(tx, ty)) return false;
     const i = idx(tx, ty), t = this.G.world.terrain[i];
-    return !this.G.world.solid[i] && t !== T.DEEP && t !== T.BRIDGE && (frog || t !== T.MURK);
+    return !this.G.world.solid[i] && t !== T.DEEP && t !== T.BRIDGE && (frog || (t !== T.MURK && t !== T.SHOAL));
   }
 
   /** New animals appear just off screen; right after arriving somewhere they may already be in view. */

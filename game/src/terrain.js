@@ -17,24 +17,25 @@ const C = {
   murk: hex('bc84b5'), murkMid: hex('a26a83'), murkBank: hex('584b46'), murkFoam: hex('ecd9ea'),
   lava: hex('ff9554'), lavaSpot: hex('e46d3a'), lavaRim: hex('ffe18d'), lavaBank: hex('4e484a'),
   ice: hex('b8dce5'), iceLine: hex('d9f3f8'), white: hex('ffffff'), snowEdge: hex('d2c9c9'),
+  shoal: hex('a5ecec'), shoalLine: hex('c8f5f1'), wet: hex('e3b483'),
   sand: hex('ffcb8d'), sandDot: hex('ffbc75'), ink: hex('141b1b'), wood: hex('7d3e24'),
   cinder: hex('657766'), cinderDark: hex('56634d'), cinderLight: hex('7d8d7e'),
 };
 // Darker fringe where a softer terrain overlaps a lower one.
 const FRINGE = { [T.GRASS]: hex('a8a129'), [T.FOREST]: hex('56864c'), [T.DESERT]: hex('ef914f'), [T.SNOW]: hex('d2c9c9'), [T.SWAMP]: hex('8e7c73'), [T.ASH]: hex('4e484a'), [T.SAND]: hex('ffad5d') };
 const RANK = [];
-[T.DEEP, T.WATER, T.MURK, T.LAVA, T.ICE, T.BRIDGE, T.PATH, T.SAND, T.ASH, T.SWAMP, T.DESERT, T.GRASS, T.FOREST, T.SNOW, T.STONE, T.CLIFF].forEach((t, i) => { RANK[t] = i; });
+[T.DEEP, T.WATER, T.SHOAL, T.MURK, T.LAVA, T.ICE, T.BRIDGE, T.PATH, T.SAND, T.ASH, T.SWAMP, T.DESERT, T.GRASS, T.FOREST, T.SNOW, T.STONE, T.CLIFF].forEach((t, i) => { RANK[t] = i; });
 // Terrains in one group have no visible border between them.
-const GROUP = []; for (let t = 0; t < 16; t++) GROUP[t] = t;
-GROUP[T.DEEP] = GROUP[T.BRIDGE] = T.WATER;
+const GROUP = []; for (let t = 0; t < 17; t++) GROUP[t] = t;
+GROUP[T.DEEP] = GROUP[T.BRIDGE] = GROUP[T.SHOAL] = T.WATER;
 const CLIFFS = {
   green: { rim: hex('8d977f'), face: hex('5f7160'), line: hex('56634d'), low: hex('46402e') },
   brown: { rim: hex('f2ad7d'), face: hex('bd7959'), line: hex('965340'), low: hex('543c52') },
   dark: { rim: hex('7d8d7e'), face: hex('4e484a'), line: hex('46402e'), low: hex('2c2a2b') },
 };
-const CLIFF_OF = { [B.DESERT]: CLIFFS.brown, [B.ASH]: CLIFFS.dark };
+const CLIFF_OF = { [B.DESERT]: CLIFFS.brown, [B.COAST]: CLIFFS.brown, [B.ASH]: CLIFFS.dark };
 const GROUND_TEX = { [T.GRASS]: 0, [T.FOREST]: 1, [T.DESERT]: 2, [T.SNOW]: 3, [T.SWAMP]: 4 };
-const TOP_OF = { [B.MEADOW]: T.GRASS, [B.FOREST]: T.FOREST, [B.DESERT]: T.DESERT, [B.SNOW]: T.SNOW, [B.SWAMP]: T.SWAMP, [B.ASH]: T.ASH };
+const TOP_OF = { [B.MEADOW]: T.GRASS, [B.FOREST]: T.FOREST, [B.DESERT]: T.DESERT, [B.SNOW]: T.SNOW, [B.SWAMP]: T.SWAMP, [B.ASH]: T.ASH, [B.COAST]: T.SAND };
 const FACE = 17; // cliff height in px
 // Soft patches of a second tone break up the flat ground: [shadow colour, light colour].
 const TONE = {
@@ -74,7 +75,7 @@ export class TerrainPainter {
 
   /** Step 1: which terrain owns each pixel, including a margin so chunks join without seams. */
   resolve(ox, oy) {
-    const { terr, jx, jy } = this, wgt = new Float32Array(16);
+    const { terr, jx, jy } = this, wgt = new Float32Array(17);
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       const wx = ox + px, wy = oy + py, own = this.tile(wx >> 4, wy >> 4);
       if (own === T.BRIDGE) { terr[py * S + px] = own; continue; }
@@ -186,12 +187,17 @@ export class TerrainPainter {
           else c = t === T.DEEP && d > 40 ? C.deep : C.water;
           break;
         }
+        case T.SHOAL: { // clear and shallow: wet sand, a line of foam, then the bottom shining through
+          const wave = (wy + this.jx[((wy & 63) << 6) | (wx & 63)] * 2) % 23, rough = hash2(wx >> 1, wy >> 1, 4) & 7;
+          c = d <= 4 ? C.wet : d <= 8 && rough ? C.foam : wave === 0 && hash2(wx >> 4, wy >> 3, 9) % 3 === 0 ? C.shoalLine : C.shoal;
+          break;
+        }
         case T.MURK: c = d <= 5 ? C.murkBank : d <= 8 ? C.murkFoam : d <= 18 ? C.murkMid : C.murk; break;
         case T.LAVA: c = d <= 5 ? C.lavaBank : d <= 9 ? C.lavaRim : (hash2(wx >> 2, wy >> 1, 2) % 41 === 0 ? C.lavaSpot : C.lava); break;
         case T.ICE: c = d <= 5 ? C.snowEdge : d <= 10 ? C.white : ((wx + wy) % 37 < 3 && hash2((wx - wy) >> 4, (wx + wy) >> 5, 3) & 1 ? C.iceLine : C.ice); break;
         case T.BRIDGE: {
           c = this.plank.d[(wy & 15) * 16 + (wx & 15)];
-          const v = wy & 15, u = wx & 15, wet = (q) => q === T.WATER || q === T.DEEP || q === T.MURK || q === T.LAVA;
+          const v = wy & 15, u = wx & 15, wet = (q) => q === T.WATER || q === T.DEEP || q === T.SHOAL || q === T.MURK || q === T.LAVA;
           if (v >= 13 && wet(this.tile(tx, ty + 1))) c = v === 15 ? C.ink : C.wood;
           else if ((v === 0 && wet(this.tile(tx, ty - 1))) || (u === 0 && wet(this.tile(tx - 1, ty))) || (u === 15 && wet(this.tile(tx + 1, ty)))) c = C.ink;
           break;
@@ -211,7 +217,7 @@ export class TerrainPainter {
           c = this.tone(this.groundPixel(t, wx, wy, this.region(wx, wy) || biome), t, wx, wy, i);
           if (t === T.STONE) { if (d <= 3) c = shade(c, 0.62); else if (d <= 6) c = shade(c, 0.84); }
           else if (d <= 7 && FRINGE[t]) {
-            for (const o of [i - 2, i + 2, i - 2 * S, i + 2 * S, i - 1, i + 1]) if (terr[o] !== t && RANK[terr[o]] < RANK[t] && terr[o] !== T.WATER && terr[o] !== T.DEEP) { c = FRINGE[t]; break; }
+            for (const o of [i - 2, i + 2, i - 2 * S, i + 2 * S, i - 1, i + 1]) if (terr[o] !== t && RANK[terr[o]] < RANK[t] && terr[o] !== T.WATER && terr[o] !== T.DEEP && terr[o] !== T.SHOAL) { c = FRINGE[t]; break; }
           }
           // Cliffs cast a short shadow on the ground below them.
           for (let k = 1; k <= 5; k++) if (terr[i - k * S] === T.CLIFF) { c = shade(c, k <= 3 ? 0.72 : 0.86); break; }
@@ -228,7 +234,7 @@ export class TerrainPainter {
 export function paintMap(world) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), im = g.createImageData(W, H), d = new Uint32Array(im.data.buffer);
-  const col = [hex('5fb4cc'), hex('79cfe0'), C.sand, hex('adbc3a'), hex('74a334'), hex('ffad5d'), hex('f2eaf1'), hex('b3957f'), hex('c9754f'), hex('6b5a4c'), hex('d9cbb8'), hex('b0532b'), hex('657766'), C.murk, C.ice, C.lava];
+  const col = [hex('5fb4cc'), hex('79cfe0'), C.sand, hex('adbc3a'), hex('74a334'), hex('ffad5d'), hex('f2eaf1'), hex('b3957f'), hex('c9754f'), hex('6b5a4c'), hex('d9cbb8'), hex('b0532b'), hex('657766'), C.murk, C.ice, C.lava, C.shoal];
   for (let i = 0; i < W * H; i++) d[i] = world.prop[i] >= 1 && world.prop[i] <= 6 ? shade(col[world.terrain[i]], 0.78) : col[world.terrain[i]];
   g.putImageData(im, 0, 0);
   return cv;

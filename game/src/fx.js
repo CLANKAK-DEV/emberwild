@@ -2,11 +2,11 @@
 import { tr } from './lang.js';
 import { heal, maxPotions } from './rules/state.js';
 
-const LEN = { spin: 6, boom: 9, smoke: 6, dust: 8, spike: 10, plant: 8, ice: 10, ring: 4, ringo: 4, cut: 4, aura: 5, spark: 9 };
+const LEN = { spin: 6, boom: 9, smoke: 6, dust: 8, spike: 10, plant: 8, ice: 10, ring: 4, ringo: 4, cut: 4, aura: 5, spark: 9, spout: 9 };
 const BITS = { leaf: 6, pink: 6, snow: 7, stone: 5, wood: 6, vase: 6, grass: 6, spark: 7, fire: 12, splash: 3 };
 
 export class Fx {
-  constructor(G) { this.G = G; this.anims = []; this.bits = []; this.items = []; this.zones = []; }
+  constructor(G) { this.G = G; this.anims = []; this.bits = []; this.items = []; this.zones = []; this.pools = []; }
 
   play(name, x, y, { fps = 20, depth = y + 8, tint, rot = 0, flip = false, alpha = 1, oy = 0.5, follow = null } = {}) {
     const s = this.G.take(`fx/${name}/0`); s.setOrigin(0.5, oy).setRotation(rot).setFlipX(flip).setAlpha(alpha); if (tint !== undefined) s.setTint(tint);
@@ -32,7 +32,12 @@ export class Fx {
     const a = this.G.takeDisc(r, color, true), b = this.G.takeDisc(2, color, false);
     this.zones.push({ a, b, x, y, r, t: 0, delay, hit, color });
   }
-  clearZones() { for (const z of this.zones) { this.G.give(z.a); this.G.give(z.b); } this.zones = []; }
+  /** Charged water: hurts a hero who stands in it until it dries. The oldest goes first when there are too many. */
+  pool(x, y, r, life, dmg) {
+    const s = this.G.takeDisc(r, 'charge', true); this.pools.push({ s, x, y, r, t: 0, life, dmg, next: 0 }); if (this.pools.length > 6) this.G.give(this.pools.shift().s);
+    this.G.sound.play('splash', { vol: 0.5, rate: 0.8 });
+  }
+  clearZones() { for (const z of this.zones) { this.G.give(z.a); this.G.give(z.b); } this.zones = []; for (const q of this.pools) this.G.give(q.s); this.pools = []; }
   clear() { this.clearZones(); for (const l of [this.anims, this.bits, this.items]) { for (const q of l) { this.G.give(q.s); if (q.sh) this.G.give(q.sh); } l.length = 0; } }
 
   update(dt) {
@@ -60,6 +65,13 @@ export class Fx {
       if (q.kind === 'coin') G.frame(q.s, `item/coin/${Math.floor(q.t * 9) % 4}`);
       q.s.setVisible(q.t < 25 || Math.floor(q.t * 8) % 2 === 0);
       G.place(q.s, q.x, q.y - q.z + 2, q.y); G.place(q.sh, q.x, q.y + 1, -700); return true;
+    });
+    this.pools = this.pools.filter((q) => {
+      q.t += dt; if (q.t >= q.life) { G.give(q.s); return false; }
+      const left = q.life - q.t; q.s.setAlpha(Math.min(1, left / 0.5)); G.place(q.s, q.x, q.y, -602); // harmless once it starts to fade
+      if (left > 0.5 && Math.hypot(P.x - q.x, P.y - q.y) < q.r && !G.safeAt(P.x, P.y)) P.hurt(q.dmg, q.x, q.y);
+      if (left > 0.5 && q.t >= q.next) { q.next = q.t + 0.16; const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * q.r * 0.8; this.play('spark', q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, { fps: 22, tint: 0xfff2a0, depth: -599 }); }
+      return true;
     });
     const due = [];
     this.zones = this.zones.filter((z) => {

@@ -1,5 +1,5 @@
 // The interface lives on its own canvas at the same pixel size as the world: HUD, dialogue, menus and map.
-import { maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL, showTime } from './rules/state.js';
+import { beaten, maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL, showTime } from './rules/state.js';
 import { W, H } from './rules/worldgen.js';
 import { TITLE, TAGLINE } from './content.js';
 import { ACCENT_H, buildFont, FONT_H } from './font.js';
@@ -461,14 +461,14 @@ export class UI {
     for (let i = 0; i < ex.length; i++) { im.data[i * 4] = 214; im.data[i * 4 + 1] = 176; im.data[i * 4 + 2] = 138; im.data[i * 4 + 3] = ex[i] ? 0 : 246; }
     fg.putImageData(im, 0, 0); g.drawImage(this.fogCv, bx, by, size, size); g.imageSmoothingEnabled = false;
     const at = (q) => [Math.round(bx + (q.x + 0.5) * k), Math.round(by + (q.y + 0.5) * k)], seen = (q) => ex[(Math.floor(q.y / 4)) * CELLS + Math.floor(q.x / 4)];
-    if (s.bought.chart) for (const c of game.world.chests) if (!s.chests.includes(c.id)) { const [a, b] = at(c); this.rect(a - 2, b - 1, 4, 3, INK); this.rect(a - 1, b, 2, 1, GOLD); }
+    if (s.bought.chart) for (const c of game.world.chests) if (!s.chests.includes(c.id) && (s.won || c.id < game.world.main.chests)) { const [a, b] = at(c); this.rect(a - 2, b - 1, 4, 3, INK); this.rect(a - 1, b, 2, 1, GOLD); }
     if (s.met.includes('elder')) for (const q of game.world.shrines) {
-      if (q.id === 'ash' && s.embers.length < 4) continue;
-      const [a, b] = at(q), done = q.id === 'ash' ? s.king : s.embers.includes(q.id);
+      if ((q.id === 'ash' && s.embers.length < 4) || (q.id === 'tide' && !s.won)) continue;
+      const [a, b] = at(q), done = beaten(s, q.id);
       this.rect(a - 4, b - 4, 9, 9, INK); this.rect(a - 3, b - 3, 7, 7, done ? '#7fb069' : RED); if (!game.settings.flash || this.t % 1 < 0.6 || done) this.rect(a - 1, b - 1, 3, 3, CREAM);
     }
     for (const f of game.world.fires) {
-      const lit = s.fires.includes(f.id); if (!lit && !seen(f)) continue;
+      const lit = s.fires.includes(f.id); if (!lit && (!seen(f) || (f.id >= game.world.main.fires && !s.won))) continue;
       const [a, b] = at(f); if (lit) this.sprite(`p/fire/${2 + (Math.floor(this.t * 8 + f.id) % 3)}`, a - 4, b - 8); else { this.rect(a - 2, b - 2, 4, 4, INK); this.rect(a - 1, b - 1, 2, 2, '#8d977f'); }
     }
     const [px, py] = at({ x: s.x / 16 - 0.5, y: s.y / 16 - 0.5 }); this.rect(px - 3, py - 3, 6, 6, INK); this.rect(px - 2, py - 2, 4, 4, !game.settings.flash || this.t % 0.6 < 0.3 ? '#ffffff' : GOLD);
@@ -476,7 +476,7 @@ export class UI {
     if (m.travel && m.list) { const f = m.list[clamp(m.sel, 0, m.list.length - 1)], [a, b] = at(f); g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(a - 7.5, b - 11.5, 15, 16); g.strokeRect(a - 5.5, b - 9.5, 11, 12); g.strokeStyle = GOLD; g.strokeRect(a - 6.5, b - 10.5, 13, 14); label = tr`Travel to: ${tr(f.name)}`; }
     const lw = this.width(label) + 16; this.rect(this.w / 2 - lw / 2, y - 5, lw, 13, INK); this.rect(this.w / 2 - lw / 2 + 1, y - 4, lw - 2, 11, BROWN); this.text(label, this.w / 2, y - 2, GOLD, { align: 'center' });
     // Only explored cells that hold land count, so open sea never inflates the figure.
-    const foot = m.travel ? this.input.say(tr('Arrows: choose   E: travel   Esc: back'), tr('D-pad: choose   Y: travel   B: back'), tr('Tap a fire, then tap it again to travel')) : tr`Explored ${game.found()}%    Chests ${s.chests.length}/${game.world.chests.length}    ${this.input.say(tr('Tab: close'), tr('B: close'), tr('Tap: close'))}`, fw = this.width(foot) + 14;
+    const foot = m.travel ? this.input.say(tr('Arrows: choose   E: travel   Esc: back'), tr('D-pad: choose   Y: travel   B: back'), tr('Tap a fire, then tap it again to travel')) : tr`Explored ${game.found()}%    Chests ${s.chests.length}/${s.won ? game.world.chests.length : game.world.main.chests}    ${this.input.say(tr('Tab: close'), tr('B: close'), tr('Tap: close'))}`, fw = this.width(foot) + 14;
     this.plate(Math.round((this.w - fw) / 2), y + size + 15, fw, 13); this.text(foot, this.w / 2, y + size + 17, CREAM, { align: 'center', shadow: INK }); this.cross(m, x + pw, y);
   }
 }

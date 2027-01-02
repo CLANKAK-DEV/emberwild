@@ -5,7 +5,7 @@ import { COLD, WARM } from './rules/dress.js';
 
 // Ambient colour through the day: [clock, r, g, b, night amount]
 const KEYS = [[0, 78, 90, 158, 1], [0.2, 84, 96, 162, 1], [0.26, 236, 190, 190, 0.35], [0.33, 255, 255, 255, 0], [0.66, 255, 255, 255, 0], [0.74, 255, 206, 158, 0.15], [0.8, 150, 120, 176, 0.7], [0.86, 78, 90, 158, 1], [1, 78, 90, 158, 1]];
-const MOOD = { [B.SWAMP]: [0.86, 0.93, 0.88], [B.ASH]: [0.86, 0.72, 0.72], [B.SNOW]: [0.95, 0.98, 1] };
+const MOOD = { [B.SWAMP]: [0.86, 0.93, 0.88], [B.ASH]: [0.86, 0.72, 0.72], [B.SNOW]: [0.95, 0.98, 1], [B.COAST]: [1, 0.99, 0.95] };
 const lerp = (a, b, f) => a + (b - a) * f;
 
 export class Sky {
