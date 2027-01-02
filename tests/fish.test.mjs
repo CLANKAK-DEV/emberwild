@@ -40,14 +40,14 @@ test('spots: three fish a day each, and a save does not fill them again', () => 
 });
 test('catch: the first of a kind is new, all are counted, and Tobias pays once', () => {
   const s = fresh(), worth = FISH.find((f) => f.id === 'minnow').worth; assert.equal(landFish(s, 0, 'minnow').first, true); assert.equal(landFish(s, 1, 'minnow').first, false);
-  assert.equal(s.fish.minnow, 2); assert.equal(s.basket, worth * 2); assert.equal(sellFish(s), worth * 2); assert.equal(s.coins, worth * 2); assert.equal(s.basket, 0); assert.equal(sellFish(s), 0); assert.equal(s.fish.minnow, 2, 'the book remembers');
-  for (let i = 0; i < 2e5; i++) s.basket += 9; landFish(s, 2, 'minnow'); assert.ok(reload(s).basket <= 99999);
+  assert.equal(s.fish.minnow, 2); assert.deepEqual(s.basket, { minnow: 2 }); assert.equal(sellFish(s), worth * 2); assert.equal(s.coins, worth * 2); assert.deepEqual(s.basket, {}); assert.equal(sellFish(s), 0); assert.equal(s.fish.minnow, 2, 'the book remembers');
+  for (let i = 0; i < 2000; i++) landFish(s, 2, 'minnow'); assert.equal(s.basket.minnow, 999); assert.equal(reload(s).basket.minnow, 999);
 });
 test('fish saves: older ones start empty, and broken ones are cleaned', () => {
-  const old = fresh(); delete old.fish; delete old.basket; delete old.spots; const s = reload(old); assert.deepEqual([s.fish, s.basket, s.spots], [{}, 0, {}]);
+  const old = fresh(); delete old.fish; delete old.basket; delete old.spots; const s = reload(old); assert.deepEqual([s.fish, s.basket, s.spots], [{}, {}, {}]);
   const raw = { ...fresh(), fish: { minnow: 3.7, shark: 4, trout: -2, perch: 'x', __proto__: null }, basket: -5, spots: { 0: [1, 9], 1: [7, 1], 2: 'x', 99: [1, 1], 3: [1, -4], x: [1, 1] } };
-  const t = reload(raw); assert.deepEqual(t.fish, { minnow: 3 }); assert.equal(t.basket, 0); assert.deepEqual(t.spots, { 0: [1, FULL] });
-  for (const bad of [null, 7, 'x', [1, 2], { minnow: {} }]) { const q = reload({ ...fresh(), fish: bad, spots: bad, basket: bad }); assert.deepEqual([q.fish, q.basket >= 0, q.spots], [{}, true, {}]); }
+  const t = reload(raw); assert.deepEqual(t.fish, { minnow: 3 }); assert.deepEqual(t.basket, {}); assert.deepEqual(t.spots, { 0: [1, FULL] });
+  for (const bad of [null, 7, 'x', [1, 2], { minnow: {} }]) { const q = reload({ ...fresh(), fish: bad, spots: bad, basket: bad }); assert.deepEqual([q.fish, q.basket, q.spots], [{}, {}, {}]); }
   const sea = FISH.find((f) => f.land === B.COAST).id; assert.deepEqual(reload({ ...fresh(), fish: { [sea]: 1 } }).fish, {}); assert.deepEqual(reload({ ...fresh(WON), fish: { [sea]: 1 } }).fish, { [sea]: 1 });
 });
 test('book: the coast and its fish stay a secret until the ending', () => {

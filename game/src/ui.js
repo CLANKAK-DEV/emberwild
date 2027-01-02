@@ -311,6 +311,10 @@ export class UI {
     item('item/coin/0', s.coins, 0, 0); item('item/potion', `${s.potions}/${maxPotions(s)}`, 0, -1, s.potions ? CREAM : '#ff9b86');
     if (s.ore) item('item/ore', s.ore, -3, -3); if (s.petals) item('item/petal', s.petals, -3, -4);
     this.statW = Math.max(bx + 58, x - 3);
+    if (s.meal) { // the meal at work and its time left, blinking gently near the end
+      const q = `fish/${s.meal.id}`, f = this.frames[q].sourceSize, t = showTime(Math.ceil(s.meal.t)).slice(0, -2); this.plate(2, y + 28, 30 + this.width(t), 16);
+      if (s.meal.t > 15 || !game.settings.flash || this.t % 1 < 0.7) { this.sprite(q, 15 - f.w / 2, y + 36 - f.h / 2); this.text(t, 27, y + 32, s.meal.t > 15 ? CREAM : '#ff9b86', sh); }
+    }
     this.minimap(game);
     // Objective: the story goal in gold, the side task in cream. It steps aside while a banner is up.
     const lines = game.objective().split('\n').flatMap((para, p) => this.wrap(para, 112).map((l) => [l, p ? CREAM : GOLD]));
@@ -376,7 +380,7 @@ export class UI {
   /** In play, notices stack up from the lower left, clear of the hero, the hint and the boss bar. */
   drawToasts(game) {
     if (this.input.touch.pad) { // the thumb covers the lower left, so notices go under the health plate
-      let y = 40 + Math.ceil(maxHp(game.state) / 40) * 13;
+      let y = 40 + Math.ceil(maxHp(game.state) / 40) * 13 + (game.state.meal ? 18 : 0);
       for (const q of this.toasts.slice(0, 3)) { const box = this.toastBox(q, Math.min(180, Math.floor(this.w * 0.36))); this.toast1(q, box, 5 - Math.round((1 - clamp(q.t * 6, 0, 1)) * 20), y); y += box.h + 3; }
       return;
     }

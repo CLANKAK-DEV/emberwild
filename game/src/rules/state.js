@@ -1,5 +1,6 @@
 // Player progress, numbers, quests and saves. Pure data and functions: no Phaser, no DOM.
 import { FISH, readFish } from './fish.js';
+import { readMeal } from './meals.js';
 import { B, BIOME_NAMES } from './worldgen.js';
 
 export const SAVE_VERSION = 1;
@@ -116,7 +117,7 @@ export function newGame(world) {
   return {
     v: SAVE_VERSION, seed: world.seed, x: world.spawn.x * 16 + 8, y: world.spawn.y * 16 + 8, hp: 20, level: 1, xp: 0, coins: 0, ore: 0, petals: 0,
     potions: 2, sword: 0, vessels: 0, bought: {}, embers: [], fires: [0], lastFire: 0, chests: [], quests: {}, kills: 0, deaths: 0,
-    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, falls: {}, tide: false, bottles: [], fish: {}, basket: 0, spots: {}, // clean: a guardian fell without landing a hit
+    clock: 0.3, day: 1, playtime: 0, explored: '', met: [], king: false, won: false, goals: [], clean: false, again: {}, falls: {}, tide: false, bottles: [], fish: {}, basket: {}, spots: {}, meal: null, // clean: a guardian fell without landing a hit
   };
 }
 
@@ -126,9 +127,9 @@ export const maxPotions = (s) => 3 + 2 * ((s.bought.pouch || 0) + (s.quests.peta
 export const xpToNext = (level) => 24 + 20 * (level - 1) + 5 * (level - 1) ** 2;
 export const hasGift = (s, id) => beaten(s, id);
 
-/** One round at the very end, ±10% spread. roll and critRoll are 0..1. */
-export function damage(base, mult, roll, critRoll) {
-  const crit = critRoll < 0.07;
+/** One round at the very end, ±10% spread. roll and critRoll are 0..1. luck multiplies the chance of a lucky hit. */
+export function damage(base, mult, roll, critRoll, luck = 1) {
+  const crit = critRoll < 0.07 * luck;
   return { crit, amount: Math.max(1, Math.round(base * mult * (0.9 + 0.2 * roll) * (crit ? 1.75 : 1))) };
 }
 
@@ -256,7 +257,7 @@ export function parseSave(text, world) {
     if (q && typeof q === 'object' && (s.won || !QUESTS[id].after)) s.quests[id] = { n: Number.isFinite(q.n) ? Math.min(QUESTS[id].need, Math.max(0, Math.floor(q.n))) : 0, done: q.done === true };
   }
   if (s.quests.bottles) ids('bottles', (i) => Number.isInteger(i) && i >= 0 && i < world.bottles.length);
-  readFish(raw, s, world);
+  readFish(raw, s, world); readMeal(raw, s);
   for (const id of Object.keys(BOSSES)) {
     const fell = raw.falls?.[id]; if (Number.isFinite(fell) && fell >= 1) s.falls[id] = Math.min(999, Math.floor(fell));
     const q = canRematch(s, id) ? raw.again?.[id] : null, n = Number.isFinite(q?.n) ? Math.min(9999, Math.floor(q.n)) : 0;

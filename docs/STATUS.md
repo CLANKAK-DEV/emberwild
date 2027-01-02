@@ -1,6 +1,14 @@
 # Emberwild: status on 2027-01-02
 
-Version 1.9 is complete, playable and published. Start it with `play.bat`.
+Version 1.10 is complete and playable. Start it with `play.bat`.
+
+## New in 1.10: campfire cooking
+- Every campfire can cook a fish from the basket. Meals: healing (meadow), speed (forest), thick skin and firm feet on ice (snow),
+  lucky hits (desert), quicker rolls (swamp), harder blows (ash), and one second chance after a fall (coast).
+- Common fish last 3 minutes, the shy ones are stronger and last 5. An icon under the hearts shows the time left.
+- Tobias buys one kind at a time or the whole basket, and says what each fish would do if cooked. The fish book tells it too.
+- Checked in a real browser: real keys, a guardian fight, selling, a reload, old 1.9 saves, and a small simulated phone in French.
+- Not checked: a real phone, a gamepad, and how strong the meals feel to people.
 
 ## New in 1.9: fishing
 - 21 places to cast, three in every land, shown by ripples and fish shadows. 14 kinds of fish: each land has one for any time and

@@ -1,5 +1,6 @@
 // Story and conversations. Each talk function gets the game and opens the right dialogue for the current state.
-import { sellFish } from './rules/fish.js';
+import { FISH, held, sellFish, worthOf } from './rules/fish.js';
+import { MEALS } from './rules/meals.js';
 import { tr } from './lang.js';
 import { QUESTS, SHOP, SWORDS, questState, questCount, startQuest, finishQuest, nextSword, upgradeSword, canBuy, buy, maxPotions, power, EMBERS } from './rules/state.js';
 
@@ -69,8 +70,13 @@ export const TALK = {
       items: [...SHOP.map((it, i) => {
         const sold = it.max && (s.bought[it.id] || 0) >= it.max, full = it.id === 'potion' && s.potions >= maxPotions(s);
         return { label: tr(it.name), icon: { potion: 'item/potion', pouch: 'item/petal', vessel: 'item/container', chart: 'item/coin/0' }[it.id], right: sold ? tr('sold out') : it.price, note: tr(it.text), dim: canBuy(s, it.id) ? null : sold ? tr('Sold out') : full ? tr('Your pouch is full') : tr('Not enough coins'), pick: () => { if (buy(s, it.id)) { G.sound.play('coin'); G.save(); open(i); } } };
-      }), { label: tr('Sell my fish'), icon: 'fish/minnow', right: s.basket, note: tr('Cast where the water ripples. I buy every fish.'), dim: s.basket ? null : tr('Your basket is empty'), pick: () => { const n = sellFish(s); if (!n) { G.sound.play('cancel', { vol: 0.6 }); return; } G.sound.play('coin'); G.ui.toast(tr`Received ${tr`${n} coins`}`, 'item/coin/0'); G.save(); open(G.ui.modal.sel); } }, { label: tr('Leave'), note: tr('Safe roads!'), pick: () => G.ui.close() }], back: () => G.ui.close(),
+      }), { label: tr('Sell my fish'), icon: 'fish/minnow', right: worthOf(s), note: tr('Cast where the water ripples. I buy every fish.'), dim: held(s) ? null : tr('Your basket is empty'), pick: () => stall() }, { label: tr('Leave'), note: tr('Safe roads!'), pick: () => G.ui.close() }], back: () => G.ui.close(),
     });
+    const stall = (sel = 0) => {
+      const sell = (id) => { const at = G.ui.modal.sel, n = sellFish(s, id); G.sound.play('coin'); G.ui.toast(tr`Received ${tr`${n} coins`}`, 'item/coin/0'); G.save(); if (held(s)) stall(at); else open(SHOP.length); };
+      G.ui.menu({ title: tr`Sell my fish   ${s.coins} coins`, width: 236, note: ' ', sel, back: () => open(SHOP.length), items: [{ label: tr('Sell them all'), icon: 'item/coin/0', wide: true, right: worthOf(s), note: tr('The whole basket.'), pick: () => sell() },
+        ...FISH.filter((f) => s.basket[f.id]).map((f) => ({ label: `${tr(f.name)} x${s.basket[f.id]}`, icon: `fish/${f.id}`, wide: true, right: worthOf(s, f.id), note: tr`If you cook it instead: ${mealText(f.id)}.`, pick: () => sell(f.id) })), { label: tr('Back'), pick: () => open(SHOP.length) }] });
+    };
     if (!s.met.includes('merchant')) { s.met.push('merchant'); return G.ui.dialog('merchant', 'Tobias', tr('A customer! I was starting to sell things to the well. Have a look.'), open); }
     return open();
   },
@@ -114,3 +120,15 @@ export const ENDING = [
   'You are only a traveller again. But every fire on the island knows your name.',
 ];
 export const CREDITS = 'Art, music and sound: "Ninja Adventure" by Pixel-Boy and AAA (CC0). Engine: Phaser 4.';
+
+/** What a cooked fish does, in words. The plain sentences follow the strengths in rules/meals.js. */
+export function mealText(id) {
+  const { kind, n } = MEALS[id], big = n > { heal: 4, ward: 1, luck: 2, rise: 2 }[kind];
+  if (kind === 'heal') return big ? tr('heals two hearts a minute') : tr('heals one heart a minute');
+  if (kind === 'quick') return tr`you walk ${n}% faster`;
+  if (kind === 'ward') return big ? tr('hits take half a heart less, and ice never slips') : tr('hits take a quarter heart less, and ice never slips');
+  if (kind === 'luck') return big ? tr('three times as many lucky hits') : tr('twice as many lucky hits');
+  if (kind === 'roll') return tr`you can roll again ${n}% sooner, and mud never slows you`;
+  if (kind === 'sword') return tr`you hit ${n}% harder`;
+  return big ? tr('if you fall, you get up once with five hearts') : tr('if you fall, you get up once with two hearts');
+}

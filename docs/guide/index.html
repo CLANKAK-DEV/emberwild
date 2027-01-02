@@ -11,7 +11,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(36px,5vw,68px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+.band{padding:clamp(36px,5vw,68px) max(5vw,16px)}.band>*{max-width:1169px;margin-inline:auto}
 .soft{background:var(--soft)}
 h1,h2,h3{line-height:1.1;margin:0 0 14px;text-wrap:balance}
 h1,h2{font-weight:800;letter-spacing:-.015em}
@@ -89,7 +89,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr
     assets\      pictures, music, sounds
     vendor\      Phaser
     src\         the code
-  tests\         160 automatic tests
+  tests\         170 automatic tests
   tools\         build, upload and test tools
   dist\          the packed game for the internet
   docs\          status, hosting guide, this page</code></pre>
@@ -200,10 +200,10 @@ frame-ancestors 'none';</code></pre>
 <h2>Hosting: from your PC to every player</h2>
 <figure><div class="scroll" tabindex="0" aria-label="Hosting diagram"><svg viewBox="0 0 1000 250" role="img" aria-label="Your PC builds and uploads the dist folder to Cloudflare, which sends the files to each player's browser, where the game runs.">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
-<g fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="50" width="250" height="150"/><rect x="390" y="50" width="220" height="150"/><rect x="740" y="50" width="250" height="150" style="stroke:var(--hot)" stroke-width="4"/><path d="M262 110H384" marker-end="url(#a)"/><path d="M612 110H734" marker-end="url(#a)"/><path d="M738 160H616" marker-end="url(#a)" stroke-dasharray="6 5"/></g>
-<text x="28" y="82">Your PC</text><text class="s" x="28" y="112">game: original code</text><text class="s" x="28" y="136">build.mjs packs it</text><text class="s" x="28" y="160">dist: 54 files, 23.8 MB</text>
-<text x="408" y="82">Cloudflare Pages</text><text class="s" x="408" y="112">keeps the files</text><text class="s" x="408" y="136">adds the security rules</text><text class="s" x="408" y="160">runs no game code</text>
-<text x="758" y="82">Player's browser</text><text class="s" x="758" y="112">runs the whole game</text><text class="s" x="758" y="136">draws with the graphics card</text><text class="s" x="758" y="160">keeps the save</text>
+<g fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="50" width="250" height="150"/><rect x="390" y="50" width="220" height="150"/><rect x="740" y="50" width="250" height="150" style="stroke:var(--hot)" stroke-width="4"/><path d="M262 110H384" marker-end="url(#a)"/><path d="M612 110H734" marker-end="url(#a)"/><path d="M738 169H616" marker-end="url(#a)" stroke-dasharray="6 5"/></g>
+<text x="28" y="82">Your PC</text><text class="s" x="28" y="112">game: original code</text><text class="s" x="28" y="136">build.mjs packs it</text><text class="s" x="28" y="170">dist: 54 files, 23.8 MB</text>
+<text x="408" y="82">Cloudflare Pages</text><text class="s" x="408" y="112">keeps the files</text><text class="s" x="408" y="136">adds the security rules</text><text class="s" x="408" y="170">runs no game code</text>
+<text x="758" y="82">Player's browser</text><text class="s" x="758" y="112">runs the whole game</text><text class="s" x="758" y="136">draws with the graphics card</text><text class="s" x="758" y="170">keeps the save</text>
 <text x="323" y="98" text-anchor="middle">uploads</text><text class="s" x="323" y="132" text-anchor="middle">Wrangler</text><text x="673" y="98" text-anchor="middle">sends files</text><text x="677" y="182" text-anchor="middle">opens link</text></svg></div>
 <figcaption>Hosting means keeping your files on a computer that is always online. Your PC can be off, and people can still play.</figcaption></figure>
 <div class="two" style="margin-top:20px"><div><h3>Why Cloudflare</h3><p>It has servers in many countries, so files travel a shorter way to each player. It gives you HTTPS and an address, and Pages has a free plan.</p></div>
@@ -215,7 +215,7 @@ frame-ancestors 'none';</code></pre>
 <p>Changing a file on your PC never changes the online game by itself. These steps do, run from the project folder:</p>
 <table class="stack"><thead><tr><th>Step</th><th>Command</th><th>Result</th></tr></thead><tbody>
 <tr><td>Play the original</td><td><code>npm start</code></td><td>Your change at localhost:5177</td></tr>
-<tr><td>Run the tests</td><td><code>npm test</code></td><td>All 160 must pass</td></tr>
+<tr><td>Run the tests</td><td><code>npm test</code></td><td>All 170 must pass</td></tr>
 <tr><td>Pack it</td><td><code>npm run build</code></td><td>A new <code>dist</code></td></tr>
 <tr><td>Play the packed game</td><td><code>npm run preview</code></td><td>The packed game at localhost:5178</td></tr>
 <tr><td>Upload</td><td>See <code>docs\HOSTING.md</code></td><td>Public at once</td></tr>
@@ -232,7 +232,7 @@ frame-ancestors 'none';</code></pre>
 <li><div><strong>Make your own tiny game.</strong>One hero, one enemy, one key to attack.</div></li>
 </ol>
 <dl id="words"></dl></div>
-<p style="margin-top:28px;color:var(--mute);font-size:15px">Before you change anything, copy the <code>game</code> folder so you can go back. Written for Emberwild 1.9.0, January 2027.</p>
+<p style="margin-top:28px;color:var(--mute);font-size:15px">Before you change anything, copy the <code>game</code> folder so you can go back. Written for Emberwild 1.10.0, January 2027.</p>
 </section>
 <script>
 {

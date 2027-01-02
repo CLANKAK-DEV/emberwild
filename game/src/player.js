@@ -1,5 +1,6 @@
 // The ember-bearer: movement, sword combo, roll, spin, bolt and tonics.
 import { tr } from './lang.js';
+import { mealPower } from './rules/meals.js';
 import { moveBox } from './rules/motion.js';
 import { T } from './rules/worldgen.js';
 import { damage, drinkPotion, hasGift, heal, maxHp, power, SWORDS, wound } from './rules/state.js';
@@ -18,7 +19,7 @@ export class Player {
     this.reset();
   }
   reset() {
-    Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, dir: 0, mode: 'walk', t: 0, anim: 0, inv: 0, combo: 0, comboT: 0, aim: 1.57, hitSet: null, rolls: [0, 0], charge: 0, bolt: 0, calm: 9, regen: 0, flash: 0, step: 0, dead: false, spin: 0, slow: 1 });
+    Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, dir: 0, mode: 'walk', t: 0, anim: 0, inv: 0, combo: 0, comboT: 0, aim: 1.57, hitSet: null, rolls: [0, 0], charge: 0, bolt: 0, calm: 9, regen: 0, warm: 0, flash: 0, step: 0, dead: false, spin: 0, slow: 1 });
   }
   teleport(x, y) { this.x = x; this.y = y; if (this.G.state) { this.G.state.x = x; this.G.state.y = y; } this.vx = this.vy = this.kx = this.ky = 0; this.mode = 'walk'; }
   get busy() { return this.mode === 'attack' || this.mode === 'spin'; }
@@ -28,6 +29,7 @@ export class Player {
     this.inv = Math.max(0, this.inv - dt); this.flash = Math.max(0, this.flash - dt); this.bolt = Math.max(0, this.bolt - dt); this.comboT = Math.max(0, this.comboT - dt); this.calm += dt; this.t += dt;
     this.rolls = this.rolls.map((r) => Math.max(0, r - dt));
     if (hasGift(s, 'swamp') && this.calm > 5 && s.hp < maxHp(s) && (this.regen += dt) > 2) { this.regen = 0; heal(s, 1); }
+    const warm = mealPower(s, 'heal'); if (warm && !this.dead && s.hp < maxHp(s) && (this.warm += dt) > 60 / warm) { this.warm = 0; heal(s, 1); }
     let tx = 0, ty = 0, grip = 16;
 
     if (!this.dead && !this.frozen) {
@@ -43,10 +45,10 @@ export class Player {
     }
 
     const ground = G.terrainAt(this.x, this.y);
-    this.slow = ground === T.MURK ? 0.66 : ground === T.SHOAL && !hasGift(s, 'tide') ? 0.84 : 1;
+    this.slow = mealPower(s, 'roll') ? 1 : ground === T.MURK ? 0.66 : ground === T.SHOAL && !hasGift(s, 'tide') ? 0.84 : 1;
     if (this.mode === 'walk') {
-      const v = SPEED * this.slow * (ground === T.PATH || ground === T.STONE || ground === T.BRIDGE ? 1.1 : 1) * (this.charge > 0.25 ? 0.6 : 1);
-      tx = ax.x * v; ty = ax.y * v; grip = ground === T.ICE ? 3.2 : 16;
+      const v = SPEED * this.slow * (ground === T.PATH || ground === T.STONE || ground === T.BRIDGE ? 1.1 : 1) * (this.charge > 0.25 ? 0.6 : 1) * (1 + mealPower(s, 'quick') / 100);
+      tx = ax.x * v; ty = ax.y * v; grip = ground === T.ICE && !mealPower(s, 'ward') ? 3.2 : 16;
       if (moving) { if (this.charge <= 0.25) this.dir = dirOf(ax.x, ax.y, this.dir); this.anim += dt * 9; this.footstep(dt, ground); } else this.anim += dt * 4;
       // Holding attack gathers a spin once the frost gift is won.
       if (hasGift(s, 'snow') && inp.isDown('attack') && !this.frozen && !this.dead) {
@@ -98,7 +100,7 @@ export class Player {
     const G = this.G, slots = hasGift(G.state, 'forest') ? 2 : 1, free = this.rolls.slice(0, slots).findIndex((r) => r <= 0);
     if (free < 0 || !G.input.take('roll')) return;
     const [dx, dy] = moving ? [ax.x, ax.y] : DIR[this.dir], m = Math.hypot(dx, dy);
-    this.rx = dx / m; this.ry = dy / m; this.dir = dirOf(dx, dy, this.dir); this.mode = 'roll'; this.t = 0; this.rolls[free] = ROLL_CD; this.inv = Math.max(this.inv, ROLL_T - 0.02); this.charge = 0;
+    this.rx = dx / m; this.ry = dy / m; this.dir = dirOf(dx, dy, this.dir); this.mode = 'roll'; this.t = 0; this.rolls[free] = ROLL_CD * (1 - mealPower(G.state, 'roll') / 100); this.inv = Math.max(this.inv, ROLL_T - 0.02); this.charge = 0;
     G.sound.play('roll', { vol: 0.6 }); G.fx.play('dust', this.x, this.y + 1, { depth: this.y - 1 });
   }
   /** Hits every target in the arc once per swing, cuts plants and breaks projectiles. */
@@ -112,7 +114,7 @@ export class Player {
   }
   /** ground: where the blow comes from as seen on the ground, for foes that guard one side. */
   strike(e, mult, a, push, ground = a) {
-    const G = this.G, d = damage(power(G.state), mult, Math.random(), Math.random());
+    const G = this.G, s = G.state, d = damage(power(s) * (1 + mealPower(s, 'sword') / 100), mult, Math.random(), Math.random(), mealPower(s, 'luck') || 1);
     if (!e.hurt(d.amount, a, push, ground)) return;
     this.calm = 0; G.ui.float(e.x, e.y - 16 - (e.z || 0), d.amount, d.crit ? '#ffad5d' : '#ffffff');
     G.fx.play('cut', e.x, e.y - 6 - (e.z || 0), { fps: 26, rot: a }); G.fx.burst('px', e.x, e.y - 4, 4, { speed: 90, life: 0.3, tint: 0xfff0c0 });
@@ -121,9 +123,11 @@ export class Player {
   hurt(dmg, x, y) {
     const G = this.G, s = G.state; if (this.inv > 0 || this.dead || this.mode === 'item' || G.calm) return false;
     if (G.boss?.awake) G.boss.clean = false;
-    dmg = wound(dmg, G.settings.easy); s.hp -= dmg; this.inv = 0.95; this.flash = 0.12; this.calm = 0; this.regen = 0; this.charge = 0;
+    dmg = Math.max(1, wound(dmg, G.settings.easy) - mealPower(s, 'ward')); s.hp -= dmg; this.inv = 0.95; this.flash = 0.12; this.calm = 0; this.regen = 0; this.charge = 0;
     const a = Math.atan2(this.y - y, this.x - x); this.kx = Math.cos(a) * 190; this.ky = Math.sin(a) * 190; this.mode = 'hurt'; this.t = 0;
     G.sound.play('hurt'); G.freeze(0.09); G.shake(0.42); G.ui.hurt = 1; G.ui.float(this.x, this.y - 18, '-' + (dmg / 4).toString().replace(/^0/, ''), '#ff9b86');
+    const up = s.hp <= 0 && mealPower(s, 'rise');
+    if (up) { s.meal = null; s.hp = Math.min(maxHp(s), up * 4); this.inv = 2; G.sound.play('power'); G.fx.play('aura', 0, -4, { follow: this, fps: 11 }); G.ui.toast(tr('The warm meal gets you back on your feet'), 'p/fire/3'); }
     if (s.hp <= 0) { s.hp = 0; this.dead = true; this.mode = 'dead'; this.t = 0; G.playerDied(); }
     return true;
   }

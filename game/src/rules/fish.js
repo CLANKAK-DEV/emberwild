@@ -12,8 +12,8 @@ export const FISH = [
   { id: 'cinder', name: 'Cinder Bass', land: B.ASH, worth: 8 }, { id: 'koi', name: 'Ember Koi', land: B.ASH, when: 'night', worth: 20 },
   { id: 'herring', name: 'Tide Herring', land: B.COAST, worth: 9 }, { id: 'starpike', name: 'Star Pike', land: B.COAST, when: 'night', worth: 24 },
 ];
-/** Fish a spot gives in one day, and the most the basket can hold in coins. */
-export const FULL = 3, BASKET = 99999;
+/** Fish a spot gives in one day, and the most of one kind the basket holds. */
+export const FULL = 3, BASKET = 999;
 export const fishFor = (s) => FISH.filter((f) => f.land !== B.COAST || s.won);
 
 export const isNight = (clock) => clock >= 0.79 || clock < 0.25;
@@ -31,15 +31,18 @@ export const spotLeft = (s, i) => (s.spots[i]?.[0] === s.day ? FULL - s.spots[i]
 export const castable = (s, i) => spotLeft(s, i) > 0;
 export function landFish(s, i, id) {
   const first = !s.fish[id]; s.spots[i] = [s.day, FULL - spotLeft(s, i) + 1];
-  s.fish[id] = (s.fish[id] || 0) + 1; s.basket = Math.min(BASKET, s.basket + FISH.find((f) => f.id === id).worth); return { first };
+  s.fish[id] = (s.fish[id] || 0) + 1; s.basket[id] = Math.min(BASKET, (s.basket[id] || 0) + 1); return { first };
 }
-export function sellFish(s) { const n = s.basket; s.coins += n; s.basket = 0; return n; }
+export const held = (s) => Object.values(s.basket).reduce((a, n) => a + n, 0);
+/** What the basket is worth in coins: one kind, or everything. */
+export const worthOf = (s, id) => FISH.reduce((a, f) => a + (id && id !== f.id ? 0 : (s.basket[f.id] || 0) * f.worth), 0);
+export function sellFish(s, id) { const n = worthOf(s, id); s.coins += n; if (id) delete s.basket[id]; else s.basket = {}; return n; }
 
 /** Reads the fishing part of an untrusted save into a new state. */
 export function readFish(raw, s, world) {
   const whole = (v, lo, hi) => (Number.isFinite(v) && v >= lo ? Math.min(hi, Math.floor(v)) : 0);
-  for (const f of fishFor(s)) { const n = whole(raw.fish?.[f.id], 1, 1e6); if (n) s.fish[f.id] = n; }
-  s.basket = whole(raw.basket, 0, BASKET);
+  for (const f of fishFor(s)) { const n = whole(raw.fish?.[f.id], 1, 1e6); if (n) s.fish[f.id] = n; const h = whole(raw.basket?.[f.id], 1, BASKET); if (h) s.basket[f.id] = h; }
+  s.coins = Math.min(999999, s.coins + whole(raw.basket, 0, 99999)); // version 1.9 kept only the worth of the catch: pay it out
   world.spots.forEach((_, i) => { const q = raw.spots?.[i]; if (Array.isArray(q) && q[0] === s.day && whole(q[1], 1, FULL)) s.spots[i] = [s.day, whole(q[1], 1, FULL)]; });
 }
 

@@ -83,6 +83,8 @@ English text stays in the code, inside `tr('...')`. When the game runs in French
 
 **Fishing.** `rules/fish.js` holds the fish, the three spots of each land, and what a catch is worth. `angler.js` runs one cast: the float lands, tugs a little, then sinks for 0.9 seconds. Pull in that time to land the fish. Walking, rolling or a hit ends the cast. Each land has one fish for any time and one that bites only by day or by night. A spot gives three fish a day, and the save remembers that.
 
+**Cooking.** `rules/meals.js` says what each fish does once cooked: every land has its own kind of meal, and the fish that bites only by day or by night makes a stronger one. One meal works at a time. Its clock runs only while you play, and the save keeps the time left. The save also keeps each fish in the basket. A 1.9 save kept only what the catch was worth, so that sum is paid out in coins.
+
 **Easy mode.** On Easy, `wound` in `rules/state.js` halves every hit the hero takes, rounded up. Nothing else changes: health, rewards, story and achievements are the same. The choice is a setting of the browser, like the volume, so a save file does not carry it. From the third fall to the same guardian, `offerEasy` lets the game suggest it to someone on Normal, once in an adventure.
 
 **Rematches.** Stand in the middle of a beaten guardian's shrine to call it back. The Hollow King returns after the ending. Each win raises that guardian's strength, from 1 to 5: more health, harder hits and more coins. The numbers are in `rematchStats` and `rematchCoins` in `rules/state.js`. The save keeps the number of wins and the best time at the highest strength beaten. The win, its coins and the time are written on the killing blow, so closing the page never loses them.

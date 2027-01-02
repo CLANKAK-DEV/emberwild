@@ -6,7 +6,8 @@ import { hash2, rand2 } from '../rules/rng.js';
 import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
 import { Angler } from '../angler.js';
-import { castable, fishFor, spotLeft } from '../rules/fish.js';
+import { castable, FISH, fishFor, held, spotLeft } from '../rules/fish.js';
+import { cookFish, MEALS, tickMeal } from '../rules/meals.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
 import { beaten, BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, goalsFor, heal, maxHp, maxPotions, newGame, newGoals, offerEasy, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
@@ -16,7 +17,7 @@ import { Player } from '../player.js';
 import { Foe } from '../foes.js';
 import { Boss } from '../bosses.js';
 import { Sky } from '../sky.js';
-import { TALK, INTRO, ENDING, CREDITS, LETTERS, objective } from '../content.js';
+import { mealText, TALK, INTRO, ENDING, CREDITS, LETTERS, objective } from '../content.js';
 
 const SAVE = 'emberwild.save', KEEP = 48, NC = W / CHUNK, FILL = Phaser.TintModes.FILL, MUL = Phaser.TintModes.MULTIPLY;
 const TRACK = { [B.MEADOW]: 'meadow', [B.FOREST]: 'forest', [B.SNOW]: 'snow', [B.DESERT]: 'desert', [B.SWAMP]: 'swamp', [B.ASH]: 'ash', [B.COAST]: 'title' };
@@ -302,7 +303,7 @@ export class World extends Phaser.Scene {
     const s = this.state, list = fishFor(s);
     this.ui.menu({ title: tr`Fish book   ${list.filter((f) => s.fish[f.id]).length}/${list.length}`, width: 236, note: ' ', items: [...list.map((f) => {
       const n = s.fish[f.id], when = f.when === 'night' ? tr('only at night') : f.when ? tr('only by day') : tr('at any time');
-      return { label: n ? tr(f.name) : '???', icon: n ? `fish/${f.id}` : 'fish/shade', wide: true, right: n ? `x${n}` : '', note: tr`${tr(BIOME_NAMES[f.land])}, ${when}`, info: true, soft: !n };
+      return { label: n ? tr(f.name) : '???', icon: n ? `fish/${f.id}` : 'fish/shade', wide: true, right: n ? `x${n}` : '', note: tr`${tr(BIOME_NAMES[f.land])}, ${when}` + (n ? '   ' + tr`Cooked: ${mealText(f.id)}.` : ''), info: true, soft: !n };
     }), { label: tr('Back'), note: tr('Cast where the water ripples.'), pick: back }], back });
   }
   settingsMenu(back) {
@@ -333,7 +334,7 @@ export class World extends Phaser.Scene {
   /** A tip the first time something new happens; remembered in the save. */
   teach(what) {
     const tag = `tip:${what}`, s = this.state; if (this.hint || this.boss?.awake || s.met.includes(tag)) return; s.met.push(tag); // another tip is up, or a guardian fight hides them: wait for the next time
-    this.hintText({ shell: tr('Its shell stops blows. Get behind it, or wait until it tips over'), surge: tr('Charged water dries after a moment. In the shallows it spreads wider'), fish: tr('Wait until the float sinks, then pull!') }[what], 6);
+    this.hintText({ shell: tr('Its shell stops blows. Get behind it, or wait until it tips over'), surge: tr('Charged water dries after a moment. In the shallows it spreads wider'), fish: tr('Wait until the float sinks, then pull!'), cook: tr('Sell fish to Tobias, or cook them at a campfire') }[what], 6);
   }
   hintText(text, t = 3) { this.hint = { text, t }; }
   objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${tr(QUESTS[q].name)} ${questState(s, q) === 'ready' ? tr('- return!') : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
@@ -410,11 +411,21 @@ export class World extends Phaser.Scene {
     const s = this.state; s.fires.push(f.id); s.lastFire = f.id; heal(s, 999); this.sound.play('ignite'); this.sound.play('success', { vol: 0.5 }); this.fx.play('boom', f.x, f.y - 4, { fps: 16, tint: 0xffd9a0 }); this.fx.burst('fire', f.x, f.y - 4, 12, { speed: 60, up: 120, g: 90, life: 0.9 }); this.shake(0.25);
     this.ui.title(tr(n.name), tr('Campfire kindled')); const ups = gainXp(s, 12); if (ups) this.levelUp(ups); this.save();
   }
-  rest(n) {
+  rest(n, sel = 0) {
     const ui = this.ui, s = this.state, many = s.fires.length > 1; s.lastFire = n.id;
     const sleep = (clock) => { ui.close(); this.fadeThrough(() => { heal(s, 999); if (clock !== undefined) { if (clock < s.clock || s.clock < 0.24) s.day++; s.clock = clock; } this.clearField(); this.save(); }, () => { this.sound.play('heal'); ui.toast(tr('Rested. Progress saved.'), 'p/fire/3'); }); };
     heal(s, 999); this.save();
-    ui.menu({ title: tr(n.name), width: 200, note: tr('Your wounds close by the fire. Progress saved.'), items: [{ label: tr('Rest until morning'), pick: () => sleep(0.29) }, { label: tr('Rest until night'), pick: () => sleep(0.82) }, { label: tr('Travel to another fire'), dim: many ? null : tr('Kindle more campfires first'), pick: () => ui.map({ travel: true, sel: Math.max(0, this.world.fires.filter((f) => s.fires.includes(f.id)).findIndex((f) => f.id === n.id)) }) }, { label: tr('Leave'), pick: () => ui.close() }], back: () => ui.close() });
+    ui.menu({ title: tr(n.name), width: 200, sel, note: tr('Your wounds close by the fire. Progress saved.'), items: [{ label: tr('Rest until morning'), pick: () => sleep(0.29) }, { label: tr('Rest until night'), pick: () => sleep(0.82) }, { label: tr('Travel to another fire'), dim: many ? null : tr('Kindle more campfires first'), pick: () => ui.map({ travel: true, sel: Math.max(0, this.world.fires.filter((f) => s.fires.includes(f.id)).findIndex((f) => f.id === n.id)) }) }, { label: tr('Cook a fish'), right: held(s), dim: held(s) ? null : tr('Your basket is empty'), pick: () => this.cookMenu(n) }, { label: tr('Leave'), pick: () => ui.close() }], back: () => ui.close() });
+  }
+  cookMenu(n) {
+    const s = this.state, ui = this.ui, f = this.world.fires[n.id], back = () => this.rest(n, 3);
+    ui.menu({ title: tr('Cook a fish'), width: 236, note: ' ', back, items: [...FISH.filter((q) => s.basket[q.id]).map((q) => ({
+      label: tr(q.name), icon: `fish/${q.id}`, wide: true, right: `x${s.basket[q.id]}`, note: tr`For ${MEALS[q.id].time / 60} minutes: ${mealText(q.id)}.` + (s.meal ? '   ' + tr('It takes the place of your last meal.') : ''),
+      pick: () => {
+        if (!cookFish(s, q.id)) return; ui.close(); this.player.hold(`fish/${q.id}`, 1.1); this.sound.play('ignite', { vol: 0.6 }); this.sound.play('heal'); this.fx.burst('fire', f.x * 16 + 8, f.y * 16 + 4, 8, { speed: 30, up: 80, g: 60, life: 0.8 });
+        ui.toast(tr`Warm meal: ${tr(q.name)}`, `fish/${q.id}`); this.save();
+      },
+    })), { label: tr('Back'), note: tr('One meal works at a time.'), pick: back }] });
   }
   openChest(c) {
     const s = this.state, x = c.x * 16 + 8, y = c.y * 16 + 14; s.chests.push(c.id); this.refresh(); this.sound.play('secret'); this.fx.play('spark', x, y - 8, { fps: 12 });
@@ -495,6 +506,7 @@ export class World extends Phaser.Scene {
   simulate(dt) {
     const s = this.state, inp = this.input, P = this.player; s.playtime += dt; this.hush -= dt; const before = s.clock; s.clock = (s.clock + dt / 480) % 1; if (before < 0.24 && s.clock >= 0.24) s.day++;
     this.jobs = this.jobs.filter((j) => ((j.t -= dt) > 0 ? true : (j.go = true))); const due = this.jobs.filter((j) => j.go); this.jobs = this.jobs.filter((j) => !j.go); for (const j of due) j.fn();
+    if (tickMeal(s, dt)) { this.ui.toast(tr('Your meal has worn off'), 'item/potion'); this.sound.play('cancel', { vol: 0.4 }); }
     P.update(dt); this.angler.update(dt); for (const e of this.enemies) if (!e.gone) e.update(dt); this.boss?.update(dt); this.updateShots(dt); this.critters.update(dt); this.fx.update(dt);
     this.enemies = this.enemies.filter((e) => (e.gone ? (e.remove(), false) : true));
     this.prompt = this.angler.on ? this.angler.prompt() : P.dead || P.frozen || P.mode !== 'walk' || this.boss?.awake || this.calm ? null : this.findPrompt();

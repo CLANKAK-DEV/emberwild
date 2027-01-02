@@ -36,7 +36,7 @@ export class Angler {
     const G = this.G, s = G.state, i = this.spot, f = fishAt(G.world.spots[i].land, s.clock, Math.random()), { first } = landFish(s, i, f.id); this.stop();
     G.player.hold(`fish/${f.id}`, first ? 1.5 : 0.9); G.sound.play(first ? 'secret' : 'pickup'); G.fx.burst('splash', this.x, this.y, 8, { speed: 40, up: 50, life: 0.5 });
     G.ui.toast(first ? tr`New fish: ${tr(f.name)}` : tr(f.name), `fish/${f.id}`); if (!castable(s, i)) G.ui.toast(tr('The fish here are wary now. Try again tomorrow'));
-    const ups = gainXp(s, first ? 20 : 4); if (ups) G.levelUp(ups); G.save();
+    G.teach('cook'); const ups = gainXp(s, first ? 20 : 4); if (ups) G.levelUp(ups); G.save();
   }
 
   draw() {
