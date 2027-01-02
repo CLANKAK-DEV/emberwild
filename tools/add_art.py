@@ -1,8 +1,8 @@
-"""Adds the drawings of coast_art.py to the finished atlas. It needs no copy of the art pack.
+"""Adds the drawings of coast_art.py and fish_art.py to the finished atlas. It needs no copy of the art pack.
 
 Usage: python tools/add_art.py [path to the art pack]
 With the pack, it also adds the creatures of the coast, its guardian and its cook.
-Every frame already in the atlas is kept pixel for pixel. Running it again replaces the coast's drawings.
+Every frame already in the atlas is kept pixel for pixel. Running it again replaces those drawings.
 """
 import json
 import os
@@ -12,6 +12,7 @@ from PIL import Image
 
 from atlas import pack
 from coast_art import coast
+from fish_art import fish
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'game', 'assets')
 with open(os.path.join(OUT, 'atlas.json'), encoding='utf8') as f:
@@ -25,6 +26,7 @@ for name, q in old.items():
     frames[name] = im
 new = {}
 coast(lambda name, im: new.__setitem__(name, im))
+fish(lambda name, im: new.__setitem__(name, im))
 if len(sys.argv) > 1:
     for name, path in dict(shellback='Mollusc/Mollusc', octopus='Octopus2/SpriteSheet').items():
         im = Image.open(os.path.join(sys.argv[1], 'Actor', 'Monster', path + '.png')).convert('RGBA')

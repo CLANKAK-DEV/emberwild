@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 
 from atlas import pack
 from coast_art import art, coast
+from fish_art import fish
 
 SRC = sys.argv[1]
 ATLAS_ONLY = '--atlas-only' in sys.argv[2:]
@@ -299,6 +300,7 @@ for name, (folder, sheet) in dict(chicken=('Chicken', 'SpriteSheetWhite'), chick
         add(f'animal/{name}/{i}', im.crop((i * im.width // 2, 0, (i + 1) * im.width // 2, im.height)))
 
 coast(add)
+fish(add)
 pack(frames, OUT)
 if not ATLAS_ONLY:
     os.makedirs(os.path.join(OUT, 'music'), exist_ok=True)

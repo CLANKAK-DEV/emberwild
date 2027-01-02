@@ -25,7 +25,8 @@ Play with a keyboard and mouse, a gamepad, or touch. On a phone, hold it sideway
 - A new land that opens after the ending, with its own creatures, guardian and small task
 - Rematches: call a beaten guardian back at its shrine, stronger each time, and beat your best time
 - Normal or Easy difficulty, which you can change at any time
-- 18 achievements, three of them after the ending, saved with your adventure
+- Fishing: 14 kinds of fish to find across the lands, some only by day or by night
+- 20 achievements, three of them after the ending, saved with your adventure
 - A three-hit sword combo, a dodge roll, and a new ability from each guardian
 - A village with a smith, a shop and side tasks, 18 campfires and 44 chests
 - Day and night, weather, animals, music and sound
@@ -127,14 +128,14 @@ game/                    The game
     content.js           Story and conversations
   assets/                Pictures, music, sounds and font
   vendor/                Phaser and its licence
-tests/                   148 automatic tests
+tests/                   160 automatic tests
 tools/
   build.mjs              Makes the online version in dist/
   preview.mjs            Shows dist/ on your computer
   get-esbuild.mjs        Downloads and checks the packer
   import_assets.py       Builds game/assets from the art pack
-  add_art.py             Adds our own drawings (coast_art.py) without the art pack
-  browser/               Real-browser checks: a simulated phone, save files, French, achievements, rematches, easy mode, and the README screenshots
+  add_art.py             Adds our own drawings (coast_art.py, fish_art.py) without the art pack
+  browser/               Real-browser checks: a simulated phone, save files, French, achievements, rematches, easy mode, the coast, fishing, and the README screenshots
 docs/                    Guides and pictures
 ```
 
@@ -143,7 +144,7 @@ docs/                    Guides and pictures
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the game at http://localhost:5177 |
-| `npm test` | Runs the 148 tests. The build test is skipped without Windows and esbuild. |
+| `npm test` | Runs the 160 tests. The build test is skipped without Windows and esbuild. |
 | `npm run get-esbuild` | Downloads esbuild for Windows and checks its hash |
 | `npm run build` | Makes the online version (Windows only) |
 | `npm run preview` | Shows the online version at http://localhost:5178 |

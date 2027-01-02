@@ -50,7 +50,7 @@ Every way to play becomes the same named actions, such as `attack` or `roll`. Th
 
 ## Achievements
 
-The 18 goals are one list, `GOALS` in `rules/state.js`. The three marked `after` stay hidden until the ending. Each has a name, a text, an icon and a small function that reads the progress from the save. Nothing else counts progress, so an older save earns what it already did.
+The 20 goals are one list, `GOALS` in `rules/state.js`. The three marked `after` stay hidden until the ending. Each has a name, a text, an icon and a small function that reads the progress from the save. Nothing else counts progress, so an older save earns what it already did.
 
 `award()` in `scenes/world.js` checks the list a few times a second and announces new ones, but never during a guardian fight. To add a goal, add one line to `GOALS`, its French in `fr.js`, and its case in `tests/goals.test.mjs`.
 
@@ -80,6 +80,8 @@ English text stays in the code, inside `tr('...')`. When the game runs in French
 **Fair fights.** Each enemy is calm, chases, warns, attacks, then rests. Usually only two attack at once, and the one that waited longest goes first.
 
 **Bosses.** Each flame you win makes the next guardian tougher, so any order works. Below half health they get faster. The Hollow King and the Tide Queen hold no flame, so their strength is fixed.
+
+**Fishing.** `rules/fish.js` holds the fish, the three spots of each land, and what a catch is worth. `angler.js` runs one cast: the float lands, tugs a little, then sinks for 0.9 seconds. Pull in that time to land the fish. Walking, rolling or a hit ends the cast. Each land has one fish for any time and one that bites only by day or by night. A spot gives three fish a day, and the save remembers that.
 
 **Easy mode.** On Easy, `wound` in `rules/state.js` halves every hit the hero takes, rounded up. Nothing else changes: health, rewards, story and achievements are the same. The choice is a setting of the browser, like the volume, so a save file does not carry it. From the third fall to the same guardian, `offerEasy` lets the game suggest it to someone on Normal, once in an adventure.
 

@@ -1,6 +1,14 @@
 # Emberwild: status on 2027-01-02
 
-Version 1.8 is complete, playable and published. Start it with `play.bat`.
+Version 1.9 is complete and playable. Start it with `play.bat`.
+
+## New in 1.9: fishing
+- 21 places to cast, three in every land, shown by ripples and fish shadows. 14 kinds of fish: each land has one for any time and
+  one that bites only by day or only by night. A fish book in the pause menu says where and when.
+- Tobias buys the catch. Two new achievements. Spots rest after three fish and come back the next day.
+- Checked in a real browser: catching, pulling too soon and too late, walking, rolling and being hit, pausing, selling, all
+  seven lands, a reload, and a small simulated phone in French with real taps. 160 of 160 tests pass.
+- Not checked: a real phone, a gamepad, and whether 0.9 seconds feels right to new players.
 
 ## New in 1.8: the Sunken Coast
 - A new land that opens after the ending: pier, beaches, shallow water, palms, a shipwreck, 2 campfires, 5 chests. The plan is in

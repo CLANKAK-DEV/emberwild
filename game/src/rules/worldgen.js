@@ -2,6 +2,7 @@
 import { Rng, fbm, rand2 } from './rng.js';
 import { dress } from './dress.js';
 import { addCoast } from './coast.js';
+import { addSpots } from './fish.js';
 import { W, H, T, B, PROPS, P, DIRS, idx, inside, terrainSolid, reachable } from './tiles.js';
 
 export { W, H, T, B, PROPS, P, idx, inside, terrainSolid, reachable };
@@ -384,5 +385,6 @@ export function generate(seed = DEFAULT_SEED, { bare = false } = {}) {
     break;
   }
   w.reach = addCoast(w, seen);
-  return bare ? w : dress(w);
+  if (bare) return w; // the bare land, without scenery or fishing spots
+  dress(w); addSpots(w); return w;
 }

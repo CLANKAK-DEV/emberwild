@@ -371,7 +371,7 @@ def bottles(url):
         wait_for(page, "ember.scene.state.goals.includes('bottles')", 10)
         js('ember.scene.goalsMenu(()=>ember.ui.close())')
         time.sleep(0.3)
-        check('the achievements page counts eighteen now', js('ember.ui.modal.title').endswith('/18') and js('ember.ui.modal.items.length') == 19, js('ember.ui.modal.title'))
+        check('the achievements page counts twenty now', js('ember.ui.modal.title').endswith('/20') and js('ember.ui.modal.items.length') == 21, js('ember.ui.modal.title'))
         check('bottles: no errors', not errors, errors)
 
 

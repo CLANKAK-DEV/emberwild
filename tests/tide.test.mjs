@@ -107,7 +107,7 @@ test('bottles: the task is asked for, counted, paid once, and survives a save', 
   const back = reload(s); assert.equal(S.questState(back, 'bottles'), 'done'); assert.deepEqual(reload({ ...s, bottles: [0, 0, 7, -1, 'x', 1.5] }).bottles, [0]); const early = reload({ ...s, won: false }); assert.deepEqual([early.bottles, early.quests.bottles], [[], undefined]);
 });
 test('achievements: three new ones, shown only after the ending, and the village ones unchanged', () => {
-  const before = S.goalsFor(fresh()), after = S.goalsFor(fresh(HOME)); assert.equal(before.length, 15); assert.deepEqual(after.slice(15).map((g) => g.id), ['tide', 'shore', 'bottles']);
+  const before = S.goalsFor(fresh()), after = S.goalsFor(fresh(HOME)); assert.equal(before.length, 17); assert.deepEqual(after.slice(17).map((g) => g.id), ['tide', 'shore', 'bottles']);
   assert.ok(!before.some((g) => /coast|tide|sea/i.test(g.name + g.text)), 'no hint before the ending');
   const g = S.GOALS.find((q) => q.id === 'quests'), s = fresh(HOME); for (const id of ['horns', 'petals', 'cat']) s.quests[id] = { n: 9, done: true }; assert.deepEqual(S.goalCount(g, s, world, 0), [3, 3]); delete s.quests.cat; s.quests.bottles = { n: 0, done: true }; assert.deepEqual(S.goalCount(g, s, world, 0), [2, 3]);
 });

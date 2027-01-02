@@ -1,4 +1,5 @@
 // Story and conversations. Each talk function gets the game and opens the right dialogue for the current state.
+import { sellFish } from './rules/fish.js';
 import { tr } from './lang.js';
 import { QUESTS, SHOP, SWORDS, questState, questCount, startQuest, finishQuest, nextSword, upgradeSword, canBuy, buy, maxPotions, power, EMBERS } from './rules/state.js';
 
@@ -68,7 +69,7 @@ export const TALK = {
       items: [...SHOP.map((it, i) => {
         const sold = it.max && (s.bought[it.id] || 0) >= it.max, full = it.id === 'potion' && s.potions >= maxPotions(s);
         return { label: tr(it.name), icon: { potion: 'item/potion', pouch: 'item/petal', vessel: 'item/container', chart: 'item/coin/0' }[it.id], right: sold ? tr('sold out') : it.price, note: tr(it.text), dim: canBuy(s, it.id) ? null : sold ? tr('Sold out') : full ? tr('Your pouch is full') : tr('Not enough coins'), pick: () => { if (buy(s, it.id)) { G.sound.play('coin'); G.save(); open(i); } } };
-      }), { label: tr('Leave'), note: tr('Safe roads!'), pick: () => G.ui.close() }], back: () => G.ui.close(),
+      }), { label: tr('Sell my fish'), icon: 'fish/minnow', right: s.basket, note: tr('Cast where the water ripples. I buy every fish.'), dim: s.basket ? null : tr('Your basket is empty'), pick: () => { const n = sellFish(s); if (!n) { G.sound.play('cancel', { vol: 0.6 }); return; } G.sound.play('coin'); G.ui.toast(tr`Received ${tr`${n} coins`}`, 'item/coin/0'); G.save(); open(G.ui.modal.sel); } }, { label: tr('Leave'), note: tr('Safe roads!'), pick: () => G.ui.close() }], back: () => G.ui.close(),
     });
     if (!s.met.includes('merchant')) { s.met.push('merchant'); return G.ui.dialog('merchant', 'Tobias', tr('A customer! I was starting to sell things to the well. Have a look.'), open); }
     return open();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generate, BIOME_NAMES } from '../game/src/rules/worldgen.js';
 import * as S from '../game/src/rules/state.js';
+import { FISH } from '../game/src/rules/fish.js';
 
 const world = generate(), ids = S.GOALS.map((g) => g.id);
 const fresh = (more) => ({ ...S.newGame(world), ...more });
@@ -25,13 +26,15 @@ const CASES = {
   flames: [{ embers: [...S.EMBERS] }, { embers: S.EMBERS.slice(1) }],
   clean: [{ clean: true }, { clean: false }],
   won: [{ king: true, won: true }, { king: true, won: false }],
+  fish: [{ fish: { minnow: 1 } }, { fish: {} }],
+  allfish: [{ fish: Object.fromEntries(FISH.slice(0, 12).map((f) => [f.id, 1])) }, { fish: Object.fromEntries(FISH.slice(1).map((f) => [f.id, 1])) }],
   tide: [{ tide: true }, { tide: false }],
   shore: [{ chests: all(world.chests.length).slice(world.main.chests) }, { chests: all(world.chests.length - 1).slice(world.main.chests) }],
   bottles: [{ quests: { bottles: { n: 0, done: true } }, bottles: [0, 1, 2] }, { quests: { bottles: { n: 0, done: false } }, bottles: [0, 1, 2] }],
 };
 
-test('goals: there are eighteen, and a new adventure has none', () => {
-  assert.equal(ids.length, 18); assert.equal(new Set(ids).size, 18); assert.deepEqual(Object.keys(CASES).sort(), [...ids].sort());
+test('goals: there are twenty, and a new adventure has none', () => {
+  assert.equal(ids.length, 20); assert.equal(new Set(ids).size, 20); assert.deepEqual(Object.keys(CASES).sort(), [...ids].sort());
   assert.deepEqual(names(fresh()), []); assert.deepEqual(fresh().goals, []);
 });
 

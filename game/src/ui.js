@@ -1,4 +1,5 @@
 // The interface lives on its own canvas at the same pixel size as the world: HUD, dialogue, menus and map.
+import { castable } from './rules/fish.js';
 import { beaten, maxHp, xpToNext, maxPotions, decodeExplored, CELLS, MAX_LEVEL, showTime } from './rules/state.js';
 import { W, H } from './rules/worldgen.js';
 import { TITLE, TAGLINE } from './content.js';
@@ -128,7 +129,7 @@ export class UI {
   }
   update(dt, game) {
     this.t += dt; const pads = this.input.usingTouch && game.started && !this.modal && !game.trans && !game.player.dead;
-    this.input.show(pads ? layout(this.w, this.h, this.k, { talk: !!game.prompt, bolt: game.state.embers.includes('desert') }) : null);
+    this.input.show(pads ? layout(this.w, this.h, this.k, { talk: !!game.prompt || game.angler.on, bolt: game.state.embers.includes('desert') }) : null);
     const over = this.modal?.type, still = game.upright?.matches, held = over === 'dialog' || over === 'map' || still;
     if (!held) this.toasts = this.toasts.filter((q, i) => ((i > 2 && over !== 'menu') || (q.t += dt) < 3.4));
     if (!still && (!over || over === 'dialog')) { if (this.banner && (this.banner.t += dt) > 3.6) this.banner = null; }
@@ -422,7 +423,7 @@ export class UI {
   drawMenu(m, game) {
     const g = this.g, rowH = this.rowH(), pad = Math.floor((rowH - 15) / 2), n = m.items.length, val = (it) => (typeof it.right === 'function' ? it.right() : it.right);
     // The panel widens for long rows, and grows to hold the longest note, so nothing is cut or jumps while browsing.
-    const rowW = (it) => { const v = val(it); return this.width(it.label) + (it.icon ? 15 : 0) + (v === undefined ? 0 : (it.level ? 120 : this.width(v) + (it.adjust ? 34 : 0)) + 10) + 32; };
+    const rowW = (it) => { const v = val(it); return this.width(it.label) + (it.icon ? (it.wide ? 21 : 15) : 0) + (v === undefined ? 0 : (it.level ? 120 : this.width(v) + (it.adjust ? 34 : 0)) + 10) + 32; };
     const w = Math.min(this.w - 16, Math.max(m.width || 200, this.width(m.title) + 32, ...m.items.map(rowW)));
     const noteOf = (it) => (it.note === undefined ? m.note : it.note + (this.input.usingTouch && it.right !== undefined && !it.info && !it.dim && !it.off ? (m.items[m.armed] === it ? tr(' Tap again to choose.') : tr(' Tap twice to choose.')) : ''));
     const noteLines = (text) => String(text).split('   ').flatMap((part) => this.wrap(part, w - 28)), tall = m.note ? Math.max(2, ...m.items.map((it) => noteLines(noteOf(it)).length)) : 0, noteH = tall ? tall * 12 + 6 : 0;
@@ -438,7 +439,7 @@ export class UI {
       if (i < m.scroll || i >= m.scroll + show) return { x: -99, y: -99, w: 0, h: 0 };
       if (i === m.sel) { this.rect(r.x, r.y, r.w, rowH - 1, ORANGE); this.rect(r.x, r.y, 2, rowH - 1, RUST); }
       const off = it.off || it.dim || it.soft, c = off ? (i === m.sel ? BROWN : DIM) : TEXT; let tx = r.x + 8;
-      if (it.icon) { const f = this.frames[it.icon]; this.sprite(it.icon, tx + 5 - f.sourceSize.w / 2, r.y + pad + 7 - f.sourceSize.h / 2); tx += 15; }
+      if (it.icon) { const f = this.frames[it.icon]; this.sprite(it.icon, tx + (it.wide ? 8 : 5) - f.sourceSize.w / 2, r.y + pad + 7 - f.sourceSize.h / 2); tx += it.wide ? 21 : 15; }
       this.text(it.label, tx, r.y + pad + 3, c);
       const v = val(it); if (v !== undefined && !it.adjust) this.text(v, r.x + r.w - 7, r.y + pad + 3, off ? c : BROWN, { align: 'right' });
       if (it.adjust) { const z = { ...r, y: r.y + pad }; this.drawAdjust(it, v, z, i === m.sel); Object.assign(r, { less: z.less, more: z.more, bar: z.bar }); }
@@ -471,6 +472,7 @@ export class UI {
       const lit = s.fires.includes(f.id); if (!lit && (!seen(f) || (f.id >= game.world.main.fires && !s.won))) continue;
       const [a, b] = at(f); if (lit) this.sprite(`p/fire/${2 + (Math.floor(this.t * 8 + f.id) % 3)}`, a - 4, b - 8); else { this.rect(a - 2, b - 2, 4, 4, INK); this.rect(a - 1, b - 1, 2, 2, '#8d977f'); }
     }
+    if (s.met.includes('tip:fish')) game.world.spots.forEach((q, i) => { if (!seen(q) || !castable(s, i)) return; const [a, b] = at(q); this.rect(a - 2, b - 1, 4, 3, INK); this.rect(a - 1, b, 2, 1, '#9fe8f5'); });
     const [px, py] = at({ x: s.x / 16 - 0.5, y: s.y / 16 - 0.5 }); this.rect(px - 3, py - 3, 6, 6, INK); this.rect(px - 2, py - 2, 4, 4, !game.settings.flash || this.t % 0.6 < 0.3 ? '#ffffff' : GOLD);
     let label = tr('Island of Hearthvale');
     if (m.travel && m.list) { const f = m.list[clamp(m.sel, 0, m.list.length - 1)], [a, b] = at(f); g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(a - 7.5, b - 11.5, 15, 16); g.strokeRect(a - 5.5, b - 9.5, 11, 12); g.strokeStyle = GOLD; g.strokeRect(a - 6.5, b - 10.5, 13, 14); label = tr`Travel to: ${tr(f.name)}`; }

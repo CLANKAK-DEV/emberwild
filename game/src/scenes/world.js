@@ -5,6 +5,8 @@ import { boxFree } from '../rules/motion.js';
 import { hash2, rand2 } from '../rules/rng.js';
 import { COLD, DECO, propOffset } from '../rules/dress.js';
 import { Critters } from '../critters.js';
+import { Angler } from '../angler.js';
+import { castable, fishFor, spotLeft } from '../rules/fish.js';
 import { LANGS, tr } from '../lang.js';
 import { pickText, saveText } from '../files.js';
 import { beaten, BOSSES, CELLS, EMBERS, FILE_MAX, QUESTS, REMATCH_MAX, decodeExplored, die, encodeExplored, gainXp, goalCount, goalsFor, heal, maxHp, maxPotions, newGame, newGoals, offerEasy, parseSave, questCount, questEvent, questState, readFile, rematchCoins, rematchLevel, canRematch, showTime, startQuest, winRematch, writeFile } from '../rules/state.js';
@@ -47,7 +49,7 @@ export class World extends Phaser.Scene {
     // Phaser sorts with its own merge sort. The browser's sort is stable too, and far quicker on a list that is almost in order.
     const list = this.children; list.depthSort = () => { if (!list.sortChildrenFlag) return; list.list.sort((a, b) => a._depth - b._depth); list.sortChildrenFlag = false; };
     this.camera = this.cameras.main.setOrigin(0, 0);
-    this.fx = new Fx(this); this.player = new Player(this); this.sky = new Sky(this); this.critters = new Critters(this); this.fixtures(); this.fit(this.size);
+    this.fx = new Fx(this); this.player = new Player(this); this.angler = new Angler(this); this.sky = new Sky(this); this.critters = new Critters(this); this.fixtures(); this.fit(this.size);
 
     this.worker = new Worker(new URL(import.meta.painter || '../ground.worker.js', import.meta.url), { type: 'module' });
     const broken = (e) => { console.error('Ground painter failed:', e); if (this.onReady) this.onFail(new Error(tr`The ground could not be painted. ${e}`)); };
@@ -96,6 +98,7 @@ export class World extends Phaser.Scene {
     this.chestSpr = w.chests.map((c) => put(c.rich ? 'bigchest/0' : 'chest/0', c.x * 16 + 8, c.y * 16 + 16));
     this.folk = w.npcs.map((q) => ({ ...q, ...tileXY(q), dir: 0, sh: put('shadow', q.x * 16 + 8, q.y * 16 + 14, 0.5, -700).setAlpha(0.35), s: put(`npc/${q.id}/0/0`, q.x * 16 + 8, q.y * 16 + 15), mark: put('ui/talk/0', q.x * 16 + 8, q.y * 16 - 2, 1, 4500) }));
     this.bottles = w.bottles.map((q, i) => ({ ...tileXY(q), i, s: put('coast/bottle', q.x * 16 + 8, q.y * 16 + 13) }));
+    this.shoals = w.spots.map((q) => ({ x: (q.x + q.dx * 2) * 16 + 8, y: (q.y + q.dy * 2) * 16 + 8, s: [0, 1, 2].map((k) => put(k ? 'fish/shade' : 'fish/ring/0', q.x * 16, q.y * 16, 0.5, -895)) }));
     this.cat = { ...tileXY(w.cat), s: put('cat/0', w.cat.x * 16 + 8, w.cat.y * 16 + 14) };
     this.pierSpr = w.pierTiles.map((i, k) => put(`coast/jam/${k}`, (i % W) * 16 + 8, ((i / W) | 0) * 16 + 17));
     this.gateSpr = w.gateTiles.map((i) => put('spire/1', (i % W) * 16 + 8, ((i / W) | 0) * 16 + 16));
@@ -243,7 +246,7 @@ export class World extends Phaser.Scene {
   later(t, fn) { this.jobs.push({ t, fn }); }
   /** Fade out, run fn, wait for the ground to be ready, fade in. */
   fadeThrough(fn, done) { if (this.trans) return; this.trans = { fn, done }; this.ui.fadeTo = 1; this.player.frozen = true; }
-  clearField() { for (const e of this.enemies) e.remove(); this.enemies = []; this.tokens = 0; for (const q of this.shots) this.give(q.s); this.shots = []; this.critters.clear(); this.fx.clear(); this.jobs = []; this.ending = false; this.ui.banner = null; for (const c of this.world.camps) c.live = false; if (this.boss) { this.boss.remove(); this.boss = null; } this.recall = null; this.hush = 0; }
+  clearField() { this.angler.stop(); for (const e of this.enemies) e.remove(); this.enemies = []; this.tokens = 0; for (const q of this.shots) this.give(q.s); this.shots = []; this.critters.clear(); this.fx.clear(); this.jobs = []; this.ending = false; this.ui.banner = null; for (const c of this.world.camps) c.live = false; if (this.boss) { this.boss.remove(); this.boss = null; } this.recall = null; this.hush = 0; }
   toTitle(first = false) {
     const go = () => { this.save(); this.clearField(); this.started = false; this.saved = this.readSave(); this.state = newGame(this.world); this.refresh(); this.ui.toasts = []; this.ui.banner = null; this.titleMenu(); this.cam = { x: 128 * 16, y: 126 * 16 }; };
     if (first) { go(); this.trans = { ready: true }; } else this.fadeThrough(go);
@@ -278,7 +281,7 @@ export class World extends Phaser.Scene {
     const ui = this.ui, s = this.state, quests = Object.keys(QUESTS).filter((id) => ['active', 'ready'].includes(questState(s, id))); this.save();
     const mins = Math.floor(s.playtime / 60);
     ui.menu({ title: tr`Day ${s.day}   ${Math.floor(mins / 60)}h ${mins % 60}m`, note: quests.length ? quests.map((id) => `${tr(QUESTS[id].name)} ${Math.min(questCount(s, id), QUESTS[id].need)}/${QUESTS[id].need}`).join('   ') : tr('The game saves on its own, and at every campfire.'), width: 210,
-      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Achievements'), right: `${s.goals.length}/${goalsFor(s).length}`, pick: () => this.goalsMenu(() => this.pauseMenu()) }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
+      items: [{ label: tr('Resume'), pick: () => ui.close() }, { label: tr('Map'), pick: () => ui.map() }, { label: tr('Achievements'), right: `${s.goals.length}/${goalsFor(s).length}`, pick: () => this.goalsMenu(() => this.pauseMenu()) }, { label: tr('Fish book'), right: `${fishFor(s).filter((f) => s.fish[f.id]).length}/${fishFor(s).length}`, pick: () => this.fishBook(() => this.pauseMenu()) }, { label: tr('Save files'), pick: () => this.filesMenu(() => this.pauseMenu()) }, { label: tr('Settings'), pick: () => this.settingsMenu(() => this.pauseMenu()) }, { label: tr('Controls'), pick: () => this.controls(() => this.pauseMenu()) }, { label: tr('Save and quit to title'), pick: () => { ui.close(); this.toTitle(); } }], back: () => ui.close() });
   }
   /** How much of the island has been seen, 0 to 100. */
   found() { return Math.min(100, Math.round((this.explored.reduce((q, v, i) => q + (v & this.land[i]), 0) / this.landCells) * 100)); }
@@ -294,6 +297,13 @@ export class World extends Phaser.Scene {
       const done = s.goals.includes(g.id), [n, need] = goalCount(g, s, this.world, found);
       return { label: tr(g.name), icon: g.icon, right: done ? tr('Won') : g.id === 'map' ? `${n}%` : `${n}/${need}`, note: tr(g.text), info: true, soft: !done };
     }), { label: tr('Back'), note: tr('Achievements are saved with your adventure.'), pick: back }], back });
+  }
+  fishBook(back) {
+    const s = this.state, list = fishFor(s);
+    this.ui.menu({ title: tr`Fish book   ${list.filter((f) => s.fish[f.id]).length}/${list.length}`, width: 236, note: ' ', items: [...list.map((f) => {
+      const n = s.fish[f.id], when = f.when === 'night' ? tr('only at night') : f.when ? tr('only by day') : tr('at any time');
+      return { label: n ? tr(f.name) : '???', icon: n ? `fish/${f.id}` : 'fish/shade', wide: true, right: n ? `x${n}` : '', note: tr`${tr(BIOME_NAMES[f.land])}, ${when}`, info: true, soft: !n };
+    }), { label: tr('Back'), note: tr('Cast where the water ripples.'), pick: back }], back });
   }
   settingsMenu(back) {
     const st = this.settings, ui = this.ui, vol = (k) => { const setLevel = (v) => { st[k] = Math.round(Math.min(1, Math.max(0, v)) * 10) / 10; this.saveSettings(); }; return { right: () => `${Math.round(st[k] * 100)}%`, level: () => st[k], setLevel, adjust: (d) => setLevel(st[k] + d * 0.1) }; }, sw = (k) => ({ right: () => (st[k] ? tr('On') : tr('Off')), adjust: () => { st[k] = !st[k]; this.saveSettings(); } });
@@ -323,7 +333,7 @@ export class World extends Phaser.Scene {
   /** A tip the first time something new happens; remembered in the save. */
   teach(what) {
     const tag = `tip:${what}`, s = this.state; if (this.hint || this.boss?.awake || s.met.includes(tag)) return; s.met.push(tag); // another tip is up, or a guardian fight hides them: wait for the next time
-    this.hintText({ shell: tr('Its shell stops blows. Get behind it, or wait until it tips over'), surge: tr('Charged water dries after a moment. In the shallows it spreads wider') }[what], 6);
+    this.hintText({ shell: tr('Its shell stops blows. Get behind it, or wait until it tips over'), surge: tr('Charged water dries after a moment. In the shallows it spreads wider'), fish: tr('Wait until the float sinks, then pull!') }[what], 6);
   }
   hintText(text, t = 3) { this.hint = { text, t }; }
   objective() { const s = this.state, q = Object.keys(QUESTS).find((id) => questState(s, id) === 'ready') || Object.keys(QUESTS).find((id) => questState(s, id) === 'active'); return objective(s) + (q ? `\n${tr(QUESTS[q].name)} ${questState(s, q) === 'ready' ? tr('- return!') : `${questCount(s, q)}/${QUESTS[q].need}`}` : ''); }
@@ -389,6 +399,7 @@ export class World extends Phaser.Scene {
       if (f.id === 0 && s.king && !s.won) offer(f.x, f.y, tr('Give back the flame'), () => this.finale(), 24, 8); else if (!lit) offer(f.x, f.y, tr('Kindle'), () => this.kindle(f, n), 20, 6); else offer(f.x, f.y, tr('Rest'), () => this.rest(n), 20, 4);
     }
     w.chests.forEach((c) => { if (!s.chests.includes(c.id) && Math.abs(c.x * 16 - P.x) < 50) offer(c.x * 16 + 8, c.y * 16 + 8, tr('Open'), () => this.openChest(c)); });
+    w.spots.forEach((q, i) => { if (castable(s, i)) offer(q.x * 16 + 8, q.y * 16 + 8, tr('Fish'), () => this.angler.start(i), 14); });
     if (!(this.hush > 0)) for (const q of w.shrines) if (canRematch(s, q.id)) offer(q.x * 16 + 8, q.y * 16 + 8, tr('Fight again'), () => this.rematchMenu(q), 14, 8);
     if (questState(s, 'bottles') === 'active') for (const q of this.bottles) if (!s.bottles.includes(q.i)) offer(q.x, q.y, tr('Pick up'), () => this.openBottle(q), 16);
     if (!this.cat.hide) offer(this.cat.at.x, this.cat.at.y, tr('Pet the cat'), () => this.petCat(), 16);
@@ -484,9 +495,9 @@ export class World extends Phaser.Scene {
   simulate(dt) {
     const s = this.state, inp = this.input, P = this.player; s.playtime += dt; this.hush -= dt; const before = s.clock; s.clock = (s.clock + dt / 480) % 1; if (before < 0.24 && s.clock >= 0.24) s.day++;
     this.jobs = this.jobs.filter((j) => ((j.t -= dt) > 0 ? true : (j.go = true))); const due = this.jobs.filter((j) => j.go); this.jobs = this.jobs.filter((j) => !j.go); for (const j of due) j.fn();
-    P.update(dt); for (const e of this.enemies) if (!e.gone) e.update(dt); this.boss?.update(dt); this.updateShots(dt); this.critters.update(dt); this.fx.update(dt);
+    P.update(dt); this.angler.update(dt); for (const e of this.enemies) if (!e.gone) e.update(dt); this.boss?.update(dt); this.updateShots(dt); this.critters.update(dt); this.fx.update(dt);
     this.enemies = this.enemies.filter((e) => (e.gone ? (e.remove(), false) : true));
-    this.prompt = P.dead || P.frozen || P.mode !== 'walk' || this.boss?.awake || this.calm ? null : this.findPrompt();
+    this.prompt = this.angler.on ? this.angler.prompt() : P.dead || P.frozen || P.mode !== 'walk' || this.boss?.awake || this.calm ? null : this.findPrompt();
     if (this.prompt && inp.take('interact', 'accept')) { this.sound.play('accept', { vol: 0.5 }); this.prompt.act(); }
     else if (inp.take('map') && !P.dead) { this.ui.map(); this.sound.play('move'); } else if (inp.take('pause') && !P.dead) this.pauseMenu();
     if ((this.tick = (this.tick || 0) - dt) < 0) { this.tick = 0.4; this.populate(); this.chart(); this.growBack(); this.award(); }
@@ -522,7 +533,7 @@ export class World extends Phaser.Scene {
 
   present(dt) {
     const t = this.time0, s = this.state, P = this.player; this.animateProps(dt);
-    P.spr.setVisible(this.started); P.shadow.setVisible(this.started); if (this.started) P.draw(); else { P.blade.setVisible(false); P.iconSpr?.setVisible(false); }
+    P.spr.setVisible(this.started); P.shadow.setVisible(this.started); if (this.started) P.draw(); this.angler.draw(); if (!this.started) { P.blade.setVisible(false); P.iconSpr?.setVisible(false); }
     for (const e of this.enemies) e.draw(); this.boss?.draw(); this.critters.draw();
     this.flags.forEach((f, i) => f.setFrame(`flag/${Math.floor(t * 6 + i) % 4}`));
     for (const f of this.fires) { const lit = f.id === 0 ? this.started ? true : true : s.fires.includes(f.id), big = f.id > 0 || s.won || this.ending; f.flames.forEach((q, i) => { q.setVisible(lit && (big || i === 2)); if (lit) q.setFrame(`p/fire/${2 + (Math.floor(t * 10 + i * 2.7 + f.id) % 6)}`); }); }
@@ -533,6 +544,12 @@ export class World extends Phaser.Scene {
       n.mark.setVisible(!!want).setFrame(`ui/talk/${Math.floor(t * 3) % 4}`); n.mark.y = n.y - 10 + Math.round(Math.sin(t * 4));
     }
     const afloat = this.started && questState(s, 'bottles') === 'active'; for (const b of this.bottles) { b.s.setVisible(afloat && !s.bottles.includes(b.i)); b.s.y = Math.round((b.y + 5 + Math.sin(t * 2.2 + b.i)) * this.zoom) / this.zoom; }
+    this.shoals.forEach((q, i) => {
+      const on = this.started && spotLeft(s, i) > 0 && (s.won || this.world.spots[i].land !== B.COAST), near = on && Math.abs(q.x - this.view.x - this.view.w / 2) < this.view.w && Math.abs(q.y - this.view.y - this.view.h / 2) < this.view.h; q.s.forEach((e) => e.setVisible(near)); if (!near) return;
+      const f = Math.floor(t * 1.6 + i) % 5; q.s[0].setVisible(f < 3); if (f < 3) this.frame(q.s[0], `fish/ring/${f}`);
+      for (const k of [1, 2]) { const a = t * (k > 1 ? -0.7 : 0.9) + i + k * 2, vx = Math.cos(a + 1.57) * (k > 1 ? -1 : 1); this.place(q.s[k].setFlipX(vx > 0).setAlpha(0.5), q.x + Math.cos(a) * 9, q.y + Math.sin(a) * 4, -895); }
+      this.place(q.s[0], q.x, q.y, -894);
+    });
     const c = this.cat, q = questState(s, 'cat'); if (q !== 'ready') c.hide = false; if (q === 'done') c.at = { x: 120 * 16, y: 145 * 16 }; c.s.setVisible(!c.hide).setFrame(`cat/${Math.floor(t * 2) % 2}`); this.place(c.s, c.at.x, c.at.y + 6, c.at.y);
   }
 }
