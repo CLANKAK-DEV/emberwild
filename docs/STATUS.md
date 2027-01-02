@@ -1,6 +1,6 @@
 # Emberwild: status on 2027-01-02
 
-Version 1.10 is complete and playable. Start it with `play.bat`.
+Version 1.10 is complete, playable and published. Start it with `play.bat`.
 
 ## New in 1.10: campfire cooking
 - Every campfire can cook a fish from the basket. Meals: healing (meadow), speed (forest), thick skin and firm feet on ice (snow),
@@ -106,7 +106,7 @@ Version 1.10 is complete and playable. Start it with `play.bat`.
 - **Security audit (version 1.0, not repeated):** nothing critical, high or medium; three low findings fixed.
 
 ## Online version (`dist/`)
-- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.9.0 since 2027-01-02. Updating it: `docs/HOSTING.md`.
+- **Online since 2026-12-27:** https://emberwild-game.pages.dev. Version 1.10.0 since 2027-01-02. Updating it: `docs/HOSTING.md`.
 - On the real address: all 53 files match `dist` (the page also gets Cloudflare's visit counter), the security rules are active, and source files are not reachable.
 - Played through in a real browser: new game, save, continue, settings, five bosses, ending, two long roads.
 - Real graphics card (RTX 4050, 1920x1080): 60 frames per second, 35 of 2,475 frames late, worst 95 ms. Loads in 1.3 to 2 s.
